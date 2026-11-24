@@ -39,7 +39,7 @@ const skiResorts={
 };
 const skiPalette={easy:'#157b62',mixed:'#b14e30',hard:'#253442',lift:'#62459b',run:'#2e778d'};
 const skiLegend={easy:'適合初學',mixed:'中至上級',hard:'上級',lift:'纜車',run:'雪道'};
-let skiView='overview',lastDiagram='',skiScale=1,selectedStation=null;
+let skiView='gps',lastDiagram='',skiScale=1,selectedStation=null;
 const terrainSilhouette='<path fill="#ccddd7" d="M0 142 47 114 68 86 103 110 140 62 165 83 203 44 225 60 250 18 265 33 287 19 336 83 365 65 400 104V405H0Z"/><path fill="#e8f1ef" d="m0 169 59-36 21-24 19 23 43-46 19 15 39-38 24 21 25-46 18 20 16-17 58 60 28-14 31 44v274H0Z"/><path fill="#d4e2dd" d="m0 277 51-61 35-51 22 41 38-11 22 46 46 31 24 47 37-26 45-74 17-43 63 37v192H0Z"/><path fill="#e6eeeb" d="m0 346 54-55 39 9 40-50 91 78 32 12 64-40 47-33 33 10v128H0Z"/>';
 function svgNode(tag,attrs,parent,text){
   const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -134,7 +134,7 @@ function initSkiPanel(){
   $('officialSki').onclick=e=>{if(native){e.preventDefault();rpc('skiWebsite',{resort:state.resort}).catch(err=>toast(err.message))}};
 }
 function resetSkiView(){
-  skiView='overview';lastDiagram='';skiScale=1;selectedStation=null;
+  skiView='gps';lastDiagram='';skiScale=1;selectedStation=null;
   $('resortDrawing').style.width='100%';$('skiZoom').textContent='放大';
   $('skiDetail').replaceChildren(node('span','點雪道看介紹，點有座標的車站可約集合。'));
 }

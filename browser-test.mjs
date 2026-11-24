@@ -46,6 +46,8 @@ try{
   }
   const a=await tab(),b=await tab();
   await a.ev("$('demo').click()");await a.wait("sample && !$('group').hidden");
+  assert.ok(await a.ev("!$('map').hidden && $('gpsTab').getAttribute('aria-pressed')==='true' && $('skiToolbar').firstElementChild.id==='gpsTab' && !!document.querySelector('.gpsWays path')"));
+  await a.click('overviewTab');
   assert.equal(await a.ev("!$('skiDiagram').hidden && $('map').hidden && document.querySelectorAll('[data-route]').length===8"),true);
   await a.ev("document.querySelector('[data-route=forest]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
   assert.ok((await a.ev("$('skiDetail').textContent")).includes('林間'));
@@ -74,6 +76,7 @@ try{
   assert.ok(await a.ev("Number(document.querySelector('.trail-review input[type=range]').min)>0 && !!document.querySelector('.trace [opacity=\".2\"], .trace [opacity=\"0.2\"]')"));
   await a.ev("window.confirm=()=>true;finish()");await a.wait("!session");
   await a.ev("$('nick').value='A';$('roomForm').requestSubmit()");await a.wait("session?.key && !!state");
+  assert.ok(await a.ev("!$('map').hidden && $('skiDiagram').hidden && skiView==='gps'"));
   await a.click('shareInvite');
   const invite=await a.ev("$('inviteText').value"),code=await a.ev("session.code");
   assert.equal(new URL(invite).hash,'#join='+code);
@@ -85,10 +88,12 @@ try{
   await b.ev("window.qaOldDocument=true;setTimeout(()=>location.reload(),0)");
   await b.wait("!window.qaOldDocument && typeof state!=='undefined' && state?.members.length===2 && document.readyState==='complete'");
   assert.equal(await b.ev("session.id"),bId);
+  assert.ok(await b.ev("!$('map').hidden && $('skiDiagram').hidden && skiView==='gps'"));
   await a.ev("refresh()");
   assert.equal(await a.ev("state.members.length"),2);
   console.log('Invite link opens join form; recipient keeps identity after reload.');
 
+  await a.click('overviewTab');
   await a.ev("document.querySelector('[aria-label=長坂站]').dispatchEvent(new MouseEvent('click',{bubbles:true}));$('skiDetail').querySelector('button').click()");
   assert.equal(await a.ev("$('meetName').value"),'長坂站');
   await a.ev("$('meetTime').value=localTime(Date.now()+5*60000);$('meetForm').requestSubmit()");
@@ -149,12 +154,14 @@ try{
   console.log('Mobile-width UI passed: demo log and map, two clients, location share and pause while recording.');
   await b.ev("window.confirm=()=>true;finish()");
   await b.ev("sampleRoom('藏王溫泉')");
+  assert.ok(await b.ev("!$('map').hidden && $('skiDiagram').hidden && skiView==='gps'"));
+  await b.click('overviewTab');
   assert.equal(await b.ev("!$('skiDiagram').hidden&&!!document.querySelector('[data-route=summit]')&&$('officialSki').href.includes('zaomountainresort')"),true);
   await b.ev("document.querySelector('[aria-label=樹冰高原站]').dispatchEvent(new MouseEvent('click',{bubbles:true}));$('skiDetail').querySelector('button').click()");
   assert.equal(await b.ev("$('meetName').value"),'樹冰高原站');
   await b.ev("$('meetDialog').close();finish()");
   await b.ev("location.href='/?demo=zao'");
-  await b.wait("typeof state!=='undefined'&&state?.resort==='藏王溫泉'&&!$('skiDiagram').hidden");
+  await b.wait("typeof state!=='undefined'&&state?.resort==='藏王溫泉'&&!$('map').hidden&&skiView==='gps'");
   await b.click('gpsTab');
   await b.wait("document.getElementById('terrainRelief')?.naturalWidth > 0 && !!document.querySelector('.gpsWays path')");
   console.log('Both offline resort schematics, route selection, station meeting and GPS view passed.');
