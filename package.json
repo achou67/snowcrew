@@ -1,0 +1,10 @@
+{
+  "name": "snowcrew",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node -e \"const fs = require('node:fs'); fs.mkdirSync('dist', { recursive: true }); fs.copyFileSync('snowcrew.html', 'dist/index.html');\"",
+    "test": "node --test test.mjs map.test.mjs mobile/tracking.test.mjs trail-analysis.test.mjs"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "regions": ["hnd1"],
+  "rewrites": [
+    { "source": "/api/:op(create|join|state|share|hide|position|meet|reply|prune)", "destination": "/api/crew?op=:op" }
+  ],
+  "crons": [
+    { "path": "/api/prune", "schedule": "0 20 * * *" }
+  ]
+}
