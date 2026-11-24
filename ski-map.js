@@ -110,15 +110,17 @@ function setSkiView(view){
 }
 function syncSkiView(){
   const data=skiResorts[state?.resort],overview=!!data&&skiView==='overview',official=!!data&&skiView==='official';
-  show('skiToolbar',!!data);show('skiDiagram',overview);show('map',!overview&&!official);show('mapLegend',!!data&&!overview&&!official);show('officialPanel',official);
-  $('overviewTab').setAttribute('aria-pressed',String(overview));$('gpsTab').setAttribute('aria-pressed',String(!overview&&!official));$('officialTab').setAttribute('aria-pressed',String(official));
+  const guide=overview||official;
+  show('skiToolbar',!!data);show('skiGuide',guide);show('skiDiagram',overview);show('map',!guide);show('mapLegend',!!data&&!guide);show('officialPanel',official);
+  $('overviewTab').setAttribute('aria-pressed',String(guide));$('gpsTab').setAttribute('aria-pressed',String(!guide));
+  $('guideDiagramTab').setAttribute('aria-pressed',String(overview));$('officialTab').setAttribute('aria-pressed',String(official));
   if(data){
     $('officialSki').href=data.official;$('skiEnglish').textContent=data.english;
     $('skiTitle').textContent=state.resort+'滑雪場';
   }
   if(overview)drawDiagram(data);
   if(official&&$('pistePoster').getAttribute('src')!==data.image){$('pistePoster').style.width='100%';loadPoster(data.image)}
-  return overview||official;
+  return guide;
 }
 function loadPoster(url){
   show('posterStatus',true);$('posterStatus').textContent='正在載入官方雪道圖…';show('pistePoster',false);
@@ -127,9 +129,10 @@ function loadPoster(url){
 function initSkiPanel(){
   $('officialTab').onclick=()=>setSkiView('official');
   $('pistePoster').onload=()=>{show('posterStatus',false);show('pistePoster',true);$('posterZoom').disabled=false;$('posterZoom').textContent=$('pistePoster').style.width==='240%'?'全圖':'放大'};
-  $('pistePoster').onerror=()=>{show('pistePoster',false);$('posterStatus').textContent='未能連上雪場圖庫。可切回「雪場導覽」查看離線路線。';show('posterStatus',true);$('posterZoom').disabled=false;$('posterZoom').textContent='重新載入'};
+  $('pistePoster').onerror=()=>{show('pistePoster',false);$('posterStatus').textContent='官方全圖載入失敗，可切到「互動示意圖」查看路線。';show('posterStatus',true);$('posterZoom').disabled=false;$('posterZoom').textContent='重新載入'};
   $('posterZoom').onclick=()=>{const img=$('pistePoster');if(img.hidden){loadPoster(img.src);return}const enlarged=img.style.width==='240%';img.style.width=enlarged?'100%':'240%';$('posterZoom').textContent=enlarged?'放大':'全圖'};
-  $('overviewTab').onclick=()=>setSkiView('overview');$('gpsTab').onclick=()=>setSkiView('gps');
+  $('overviewTab').onclick=()=>{if(skiView==='gps')setSkiView('overview')};
+  $('guideDiagramTab').onclick=()=>setSkiView('overview');$('gpsTab').onclick=()=>setSkiView('gps');
   $('skiZoom').onclick=()=>{skiScale=skiScale===1?1.7:1;$('resortDrawing').style.width=100*skiScale+'%';$('skiZoom').textContent=skiScale===1?'放大':'全圖'};
   $('officialSki').onclick=e=>{if(native){e.preventDefault();rpc('skiWebsite',{resort:state.resort}).catch(err=>toast(err.message))}};
 }
