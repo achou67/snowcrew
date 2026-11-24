@@ -1,0 +1,13 @@
+/Snowcrew-v*.zip
+/Snowcrew-*-Offline.html
+node_modules/
+.expo/
+dist/
+coverage/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
