@@ -12,7 +12,7 @@
 
 ## 啟動真正的雪團服務
 
-需要 Node.js 24。解壓縮後，在包含 server.mjs 的目錄執行：
+需要 Node.js 24。下載或複製儲存庫後，在根目錄執行：
 
 ```sh
 node server.mjs
@@ -43,7 +43,7 @@ node server.mjs
 
 ## 維護
 
-在專案根目錄執行 `node --test Snowcrew/test.mjs Snowcrew/map.test.mjs Snowcrew/mobile/tracking.test.mjs` 可重跑多人同步、離線圖資、原生定位與權限測試。原生測試使用 SQLite 和模擬感測器、系統權限與網路。使用 Chrome 執行 `node Snowcrew/browser-test.mjs` 可測雙人邀請、集合回覆、弱網、GPS 標記及軌跡回放。不在現場時使用模擬座標，鎖屏定位及耗電另需手機實測。
+在專案根目錄執行 `node --test test.mjs map.test.mjs mobile/tracking.test.mjs` 可重跑多人同步、離線圖資、原生定位與權限測試。原生測試使用 SQLite 和模擬感測器、系統權限與網路。使用 Chrome 執行 `node browser-test.mjs` 可測雙人邀請、集合回覆、弱網、GPS 標記及軌跡回放。不在現場時使用模擬座標，鎖屏定位及耗電另需手機實測。
 
 screen.template.html 為介面，ui.js 為互動邏輯，mobile/tracking.js 為原生 GPS 與 SQLite 邏輯。編輯介面後執行 `node bundle.mjs`，會更新 snowcrew.html 與 mobile/screen.generated.json。伺服器整合測試為 `node --test test.mjs`；已安裝 Chrome 的環境可執行 `node browser-test.mjs`，必要時設定 CHROME_PATH。自動化測試使用隔離的資料庫。
 
