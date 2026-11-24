@@ -8,13 +8,17 @@ let db;
 function database(){
   if(!db){
     db=SQLite.openDatabaseSync('snowcrew.db');
-    db.execSync('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT); CREATE TABLE IF NOT EXISTS points(track TEXT,t INTEGER,lat REAL,lon REAL,PRIMARY KEY(track,t));');
+    db.execSync(`PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
+      CREATE TABLE IF NOT EXISTS points(track TEXT,t INTEGER,lat REAL,lon REAL,PRIMARY KEY(track,t));
+      CREATE TABLE IF NOT EXISTS point_metrics(track TEXT,t INTEGER,altitude REAL,altitudeAccuracy REAL,accuracy REAL,speed REAL,PRIMARY KEY(track,t));`);
   }
   return db;
 }
 export function get(k){const row=database().getFirstSync('SELECT v FROM settings WHERE k=?',k);return row?JSON.parse(row.v):null}
 export function put(k,v){database().runSync('INSERT OR REPLACE INTO settings VALUES(?,?)',k,JSON.stringify(v??null))}
-export function points(id){return database().getAllSync('SELECT t,lat,lon FROM points WHERE track=? ORDER BY t',id)}
+export function points(id){return database().getAllSync(`SELECT p.t,p.lat,p.lon,m.altitude,m.altitudeAccuracy,m.accuracy,m.speed
+  FROM points p LEFT JOIN point_metrics m ON p.track=m.track AND p.t=m.t WHERE p.track=? ORDER BY p.t`,id)}
 export async function api(op,body,key){
   if(!/^https:\/\//.test(base))throw Error('請設定 HTTPS 雪團服務網址並重新建置 App。');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9500);
@@ -96,7 +100,7 @@ TaskManager.defineTask(task,async ({data,error})=>{
   if(!error && Array.isArray(data?.locations)){
     db.withTransactionSync(()=>{
       for(const fix of data.locations){
-        const {latitude:lat,longitude:lon,accuracy}=fix?.coords??{};
+        const {latitude:lat,longitude:lon,accuracy,altitude,altitudeAccuracy,speed}=fix?.coords??{};
         const t=Math.round(fix?.timestamp);
         if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180
           || (accuracy!=null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>150))
@@ -104,6 +108,8 @@ TaskManager.defineTask(task,async ({data,error})=>{
         const pos={t,lat,lon};
         if(activeTrack&&t>=activeTrack.start){
           db.runSync('INSERT OR IGNORE INTO points VALUES(?,?,?,?)',activeTrack.id,t,lat,lon);
+          db.runSync('INSERT OR IGNORE INTO point_metrics VALUES(?,?,?,?,?,?)',activeTrack.id,t,
+            ...[altitude,altitudeAccuracy,accuracy,speed].map(v=>Number.isFinite(v)?v:null));
         }
         if(!newest||t>newest.t)newest=pos;
       }

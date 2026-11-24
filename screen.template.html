@@ -46,6 +46,25 @@
 #mapLegend .legendLift i{border-top-style:dashed}
 #mapLegend .legendPeer i{width:8px;height:8px;border-radius:50%;border:0;background:var(--key)}
 
+.trail-review{border:1px solid #dce7eb;background:#f8fbfc;border-radius:20px;padding:15px;margin-top:16px;color:#1c3648}
+.trail-review h3{font-size:1rem;margin:0 0 10px}
+.trail-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(91px,1fr));gap:8px;margin:0 0 13px}
+.trail-metrics div{min-width:0;background:#fff;border:1px solid #e0e9ed;border-radius:10px;padding:8px}
+.trail-metrics dt{font-size:11px;color:#526779}
+.trail-metrics dd{margin:3px 0 0;font-weight:750;font-size:clamp(.85rem,3.4vw,1.05rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trail-review .trail-map{display:block;width:100%;height:auto;max-height:360px;background-color:#ecf3f3;background-image:linear-gradient(#cbdadd55 1px,transparent 1px),linear-gradient(90deg,#cbdadd55 1px,transparent 1px);background-size:24px 24px;border:1px solid #dce8eb;border-radius:13px}
+.trail-legend,.trail-chart-tabs{display:flex;flex-wrap:wrap;gap:8px 13px;margin:9px 0;font-size:11px}
+.trail-legend span::before{content:'';display:inline-block;width:12px;border-top:3px solid var(--kind);margin-right:4px;vertical-align:middle}
+.trail-chart-tabs button{padding:7px 15px}
+.trail-chart-tabs button[aria-pressed=true],.trail-segment[aria-pressed=true]{background:#173e54;color:white;border-color:#173e54}
+.trail-chart{width:100%;display:block;background:#fff;border-radius:9px;cursor:crosshair}
+.trail-readout{font-variant-numeric:tabular-nums;text-align:center;color:#294659;font-weight:700;font-size:.82rem;margin:6px 0}
+.trail-review input[type=range]{width:100%;accent-color:#087664;margin:0 0 14px;padding:0}
+.trail-review select{width:100%;margin-bottom:8px}
+.trail-segments{display:grid;gap:6px;max-height:19rem;overflow:auto}
+.trail-review .trail-segment{text-align:left;display:grid;grid-template-columns:1fr auto;gap:4px;border-left:4px solid var(--kind);min-width:0}
+.trail-segment span{grid-column:1/-1;font-size:.8rem}
+.trail-segment small{font-weight:500}
 </style></head><body><main>
 <header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#164e4c"/><path d="m5 27 11-18 7 12 4-7 8 13H5Z" fill="#d6eedf"/><path d="m12 16 4-7 4 7-4-2Z" fill="#f9c676"/></svg>雪伴 <small>SNOWCREW</small></div><span id="mode" class="tag">滑雪同行</span></header>
 <section id="lobby"><div class="hero"><svg viewBox="0 0 320 160" aria-hidden="true"><path d="M0 160 103 25l46 65 55-80 116 150" fill="#98cdb4"/><path d="m73 65 30-40 29 41-24-15-14 13-6-8ZM172 57l32-47 41 57-31-16-12 8-12-10Z" fill="white"/><path d="m65 160 115-85 88 85" fill="#4b9f88"/></svg><span class="kicker">Mountain crew</span><h1>今天，一起滑。</h1><p>開一個雪團，在地圖上找到朋友，約好下一趟從哪裡出發。</p><button id="demo" class="gold">體驗野澤示範團</button></div>

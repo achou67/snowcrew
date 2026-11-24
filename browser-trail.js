@@ -52,6 +52,9 @@ function appendTrailSlot(id, point) {
 async function appendTrailPoint(id, point) {
   if (!validTrailPoint(point)) return false;
   const clean = { t: point.t, lat: point.lat, lon: point.lon };
+  for(const key of ['altitude','altitudeAccuracy','accuracy','speed']){
+    if(Number.isFinite(point[key]))clean[key]=point[key];
+  }
   const db = await openTrailDatabase();
   if (db) {
     try {

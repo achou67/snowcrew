@@ -67,6 +67,11 @@ try{
   await a.ev("$('pick').click()");await a.wait("picking && !busy");
   await a.ev("let before=JSON.stringify(center);map.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));if(before===JSON.stringify(center))throw Error('Keyboard pan failed');map.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));$('meetName').value='山麓站';$('meetForm').requestSubmit()");
   await a.wait("state.meet?.name==='山麓站'");await a.ev("$('record').click()");await a.wait("!!track");await a.ev("$('record').click()");await a.wait("!track");await a.ev("$('logTab').click()");await a.wait("!!document.querySelector('.entry button')");await a.ev("document.querySelector('.entry button').click()");await a.wait("!!document.querySelector('.trace')");
+  assert.ok(await a.ev("document.querySelector('.trail-metrics').textContent.includes('下滑趟數3')"));
+  await a.ev("document.querySelector('[data-metric=alt]').click()");
+  assert.equal(await a.ev("document.querySelector('.trail-chart').getAttribute('aria-label')"),'海拔曲線');
+  await a.ev("const run=[...document.querySelectorAll('.trail-segment')].find(b=>b.textContent.includes('第 2 趟'));run.click()");
+  assert.ok(await a.ev("Number(document.querySelector('.trail-review input[type=range]').min)>0 && !!document.querySelector('.trace [opacity=\".2\"], .trace [opacity=\"0.2\"]')"));
   await a.ev("window.confirm=()=>true;finish()");await a.wait("!session");
   await a.ev("$('nick').value='A';$('roomForm').requestSubmit()");await a.wait("session?.key && !!state");
   await a.click('shareInvite');
@@ -135,6 +140,7 @@ try{
   await a.click('record');await a.wait("!track && !busy");await a.click('logTab');
   await a.wait("!!document.querySelector('.entry button')");await a.ev("document.querySelector('.entry button').click()");
   await a.wait("!!document.querySelector('.trace')");
+  assert.ok(await a.ev("document.querySelector('.trail-review').textContent.includes('缺少可用的海拔資料')"));
   const saved=await a.ev("(async()=>({count:(await readTrailPoints(logs[0].id)).length,hasOffline:(await readTrailPoints(logs[0].id)).some(p=>p.lat===36.9217)}))()");
   assert.ok(saved.count>=2 && saved.hasOffline);
   assert.equal(await a.ev("(async()=>{rawStore.set('trail.qa-legacy',[{t:4000,lat:36.9,lon:138.45}]);await appendTrailPoint('qa-legacy',{t:8000,lat:36.91,lon:138.46});return (await readTrailPoints('qa-legacy')).map(p=>p.t).join(',')})()"),'4000,8000');

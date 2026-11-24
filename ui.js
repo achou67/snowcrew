@@ -111,7 +111,8 @@ async function browserFix(fix,owner=session){
   const send=uploadLatest();
   if(track&&p.t>=track.start&&rawStore.get('track')?.id===track.id){
     try{
-      await appendTrailPoint(track.id,p);
+      const {altitude,altitudeAccuracy,accuracy,speed}=fix.coords;
+      await appendTrailPoint(track.id,{...p,altitude,altitudeAccuracy,accuracy,speed});
     }catch{toast('這支手機暫時無法儲存軌跡。')}
   }
   await send;
@@ -130,7 +131,7 @@ async function toggleSharing(){
 async function stopTrack(){
   if(!track)return;
   const done={...track,end:Math.min(Date.now(),state.expires)};
-  if(sample){demoLogs.unshift({...done,points:(state.resort==='藏王溫泉'?[[38.1654,140.4149],[38.1651,140.4144],[38.1647,140.4141]]:demoPath).map((p,i)=>point(...p,done.start+i*1000))});track=null}
+  if(sample){const points=sampleSkiTrack(done.start,state.resort);demoLogs.unshift({...done,end:points.at(-1).t,points});track=null}
   else{const list=(await get('logs'))||[];await put('logs',[done,...list.filter(x=>x.id!==done.id)]);track=null;await put('track',null);await configure()}
 }
 async function toggleTrack(){
@@ -281,16 +282,24 @@ map.addEventListener('wheel',e=>{if(!e.deltaY)return;e.preventDefault();const p=
 $('meetForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{const body={...chosen,name:$('meetName').value.trim(),time:parseTime($('meetTime').value)};
   if(!body.name||body.time<Date.now()-60000||body.time>state.expires)throw Error('請選擇雪團結束前的集合時間。');
   if(sample)state.meet={...body,id:'m',replies:{}};else state=publicView(await request('meet',body));$('meetDialog').close();draw()}catch(e){toast(e.message)}finally{busy=false}};
-function trace(list){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');s.setAttribute('viewBox','0 0 300 140');s.setAttribute('class','trace');const pts=list.map(p=>project(p,14));
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;for(const p of pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y)}
-  const scale=Math.min(266/(maxX-minX||1),112/(maxY-minY||1));let d='';pts.forEach((p,i)=>{d+=(!i||list[i].t-list[i-1].t>90000?'M':'L')+(17+(p.x-minX)*scale).toFixed(1)+' '+(14+(p.y-minY)*scale).toFixed(1)+' '});
-  const path=document.createElementNS(ns,'path');for(const [k,v] of Object.entries({d,fill:'none',stroke:'#16786b','stroke-width':'3.5','stroke-linecap':'round'}))path.setAttribute(k,v);s.append(path);return s}
 async function showLogs(){
   tab='logs';show('lobby',false);show('mapScreen',false);show('logs',true);$('mapTab').className='';$('logTab').className='on';
-  logs=sample?demoLogs:(await get('logs'))||[];const el=$('entries');el.replaceChildren();
+  logs=sample?demoLogs.filter(l=>l.resort===state.resort):(await get('logs'))||[];
+  if(sample&&!logs.length){
+    const start=Date.now()-3600000,points=sampleSkiTrack(start,state.resort);
+    logs=[{id:'sample',title:'示範滑行',resort:state.resort,start,end:points.at(-1).t,points}];
+  }
+  const el=$('entries');el.replaceChildren();
   if(!logs.length)el.append(node('p','還沒有已儲存的滑行紀錄。開始記錄後，在收工時儲存就會出現在這裡。','hint'));
   for(const l of logs){const row=node('div','','entry');row.append(node('b',l.resort+' · '+l.title),node('p',new Date(l.start).toLocaleDateString()+' · '+fmt(l.start)+'–'+fmt(l.end)+' · '+Math.max(0,Math.round((l.end-l.start)/60000))+' 分鐘','hint'));
-    const b=node('button','查看軌跡','alt');b.onclick=async()=>{try{const pts=l.points||(native?await rpc('points',{id:l.id}):await readTrailPoints(l.id));row.append(node('p',pts.length+' 個有效定位點 · 超過 90 秒的缺口會分段顯示','hint'));if(pts.length>1)row.append(trace(pts));b.remove()}catch(e){toast(e.message)}};row.append(b);el.append(row)}
+    const b=node('button','分析回顧','alt');
+    b.onclick=async()=>{
+      b.disabled=true;
+      try{const pts=l.points||(native?await rpc('points',{id:l.id}):await readTrailPoints(l.id));drawTrailReview(row,l,pts);b.remove()}
+      catch(e){toast(e.message);b.disabled=false}
+    };
+    row.append(b);el.append(row);
+  }
 }
 action('back',()=>{if(session)displayGroup();else{tab='lobby';show('logs',false);show('lobby',true)}});action('demo',()=>sampleRoom());
 action('record',toggleTrack);action('toggleShare',toggleSharing);action('finish',()=>finish());action('localLogs',showLogs);

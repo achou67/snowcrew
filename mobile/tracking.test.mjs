@@ -39,7 +39,17 @@ const setup=async({session=member,track=null,sharing=null,expires=t+60000}={})=>
 app.put('capture',null);
 await test('native recording and sharing lifecycle with real SQLite and mocked sensor/OS/network',async suite=>{
   suite.after(()=>{Date.now=clock;sql.close()});
-  suite.beforeEach(()=>{sql.exec('DELETE FROM settings;DELETE FROM points;');mock.started=false;mock.permissions=true;mock.backgroundDialog=null;uploads.length=0;offline=false;t+=100000});
+  suite.beforeEach(()=>{sql.exec('DELETE FROM settings;DELETE FROM points;DELETE FROM point_metrics;');mock.started=false;mock.permissions=true;mock.backgroundDialog=null;uploads.length=0;offline=false;t+=100000});
+  await suite.test('private speed and altitude are stored locally; legacy tracks still read',async()=>{
+    sql.prepare('INSERT INTO points VALUES (?,?,?,?)').run('legacy',t-100,36,138);
+    assert.equal(app.points('legacy')[0].altitude,null);
+    await setup({track:{id:'metrics',start:t},sharing:'lease'});
+    const p=fix(t);Object.assign(p.coords,{altitude:1020,altitudeAccuracy:12,speed:8});
+    await send(p);
+    assert.equal(app.points('metrics')[0].altitude,1020);
+    assert.equal(app.points('metrics')[0].speed,8);
+    assert.deepEqual(Object.keys(uploads[0].pos).sort(),['lat','lon','t']);
+  });
   await suite.test('denied GPS permission rolls back capture',async()=>{
     mock.permissions=false;await assert.rejects(setup({sharing:'lease'}));assert.equal(app.get('capture'),null);assert.equal(mock.started,false);
   });

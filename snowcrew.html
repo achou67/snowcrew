@@ -46,6 +46,25 @@
 #mapLegend .legendLift i{border-top-style:dashed}
 #mapLegend .legendPeer i{width:8px;height:8px;border-radius:50%;border:0;background:var(--key)}
 
+.trail-review{border:1px solid #dce7eb;background:#f8fbfc;border-radius:20px;padding:15px;margin-top:16px;color:#1c3648}
+.trail-review h3{font-size:1rem;margin:0 0 10px}
+.trail-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(91px,1fr));gap:8px;margin:0 0 13px}
+.trail-metrics div{min-width:0;background:#fff;border:1px solid #e0e9ed;border-radius:10px;padding:8px}
+.trail-metrics dt{font-size:11px;color:#526779}
+.trail-metrics dd{margin:3px 0 0;font-weight:750;font-size:clamp(.85rem,3.4vw,1.05rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trail-review .trail-map{display:block;width:100%;height:auto;max-height:360px;background-color:#ecf3f3;background-image:linear-gradient(#cbdadd55 1px,transparent 1px),linear-gradient(90deg,#cbdadd55 1px,transparent 1px);background-size:24px 24px;border:1px solid #dce8eb;border-radius:13px}
+.trail-legend,.trail-chart-tabs{display:flex;flex-wrap:wrap;gap:8px 13px;margin:9px 0;font-size:11px}
+.trail-legend span::before{content:'';display:inline-block;width:12px;border-top:3px solid var(--kind);margin-right:4px;vertical-align:middle}
+.trail-chart-tabs button{padding:7px 15px}
+.trail-chart-tabs button[aria-pressed=true],.trail-segment[aria-pressed=true]{background:#173e54;color:white;border-color:#173e54}
+.trail-chart{width:100%;display:block;background:#fff;border-radius:9px;cursor:crosshair}
+.trail-readout{font-variant-numeric:tabular-nums;text-align:center;color:#294659;font-weight:700;font-size:.82rem;margin:6px 0}
+.trail-review input[type=range]{width:100%;accent-color:#087664;margin:0 0 14px;padding:0}
+.trail-review select{width:100%;margin-bottom:8px}
+.trail-segments{display:grid;gap:6px;max-height:19rem;overflow:auto}
+.trail-review .trail-segment{text-align:left;display:grid;grid-template-columns:1fr auto;gap:4px;border-left:4px solid var(--kind);min-width:0}
+.trail-segment span{grid-column:1/-1;font-size:.8rem}
+.trail-segment small{font-weight:500}
 </style></head><body><main>
 <header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#164e4c"/><path d="m5 27 11-18 7 12 4-7 8 13H5Z" fill="#d6eedf"/><path d="m12 16 4-7 4 7-4-2Z" fill="#f9c676"/></svg>雪伴 <small>SNOWCREW</small></div><span id="mode" class="tag">滑雪同行</span></header>
 <section id="lobby"><div class="hero"><svg viewBox="0 0 320 160" aria-hidden="true"><path d="M0 160 103 25l46 65 55-80 116 150" fill="#98cdb4"/><path d="m73 65 30-40 29 41-24-15-14 13-6-8ZM172 57l32-47 41 57-31-16-12 8-12-10Z" fill="white"/><path d="m65 160 115-85 88 85" fill="#4b9f88"/></svg><span class="kicker">Mountain crew</span><h1>今天，一起滑。</h1><p>開一個雪團，在地圖上找到朋友，約好下一趟從哪裡出發。</p><button id="demo" class="gold">體驗野澤示範團</button></div>
@@ -322,6 +341,9 @@ function appendTrailSlot(id, point) {
 async function appendTrailPoint(id, point) {
   if (!validTrailPoint(point)) return false;
   const clean = { t: point.t, lat: point.lat, lon: point.lon };
+  for(const key of ['altitude','altitudeAccuracy','accuracy','speed']){
+    if(Number.isFinite(point[key]))clean[key]=point[key];
+  }
   const db = await openTrailDatabase();
   if (db) {
     try {
@@ -369,6 +391,252 @@ async function readTrailPoints(id) {
     if (!sampled.length || point.t - sampled[sampled.length - 1].t >= trailSpacingMs) sampled.push(point);
   }
   return sampled;
+}
+
+const trailKinds={
+  down:{label:'下滑',color:'#087664'},up:{label:'上升',color:'#7048a9'},
+  rest:{label:'停留',color:'#788899'},travel:{label:'移動',color:'#2769a7'},gap:{label:'定位中斷',color:'#be641d'}
+};
+
+function skiDistance(a,b){
+  const rad=Math.PI/180;
+  const v=Math.sin((b.lat-a.lat)*rad/2)**2+
+    Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((b.lon-a.lon)*rad/2)**2;
+  return 12742000*Math.asin(Math.sqrt(Math.min(1,v)));
+}
+
+function analyseTrail(raw){
+  const points=raw.filter(p=>validTrailPoint(p)&&(!Number.isFinite(p.accuracy)||p.accuracy<=50))
+    .map(p=>({...p,alt:Number.isFinite(p.altitude)&&p.altitude>=-500&&p.altitude<=9000&&
+      (!Number.isFinite(p.altitudeAccuracy)||p.altitudeAccuracy<=25)?p.altitude:null}))
+    .sort((a,b)=>a.t-b.t).filter((p,i,a)=>i===0||p.t>a[i-1].t);
+  const edges=[];
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],seconds=(b.t-a.t)/1000;
+    const metres=skiDistance(a,b),speed=metres/seconds;
+    const gap=seconds>45||speed>55;
+    const noise=Math.min(10,Math.max(3,Math.min(a.accuracy??6,b.accuracy??6)));
+    const reported=[a.speed,b.speed].filter(v=>Number.isFinite(v)&&v>=0&&v<=55);
+    const moved=!gap&&(metres>=noise||reported.some(v=>v>=1.5));
+    edges.push({i,seconds,metres:moved?metres:0,speed:gap?null:!moved?0:
+      (reported.length===2?reported.reduce((s,v)=>s+v,0)/2:speed)*3.6,gap,moved});
+  }
+  const segments=[];
+  function add(part,kind){
+    if(!part.length)return;
+    const first=part[0].i-1,last=part.at(-1).i;
+    const previous=segments.at(-1);
+    if(previous&&previous.kind===kind&&kind!=='gap'){
+      previous.last=last;previous.edges.push(...part);
+    }else segments.push({kind,first,last,edges:[...part]});
+  }
+  let block=[];
+  function finishBlock(){
+    if(!block.length)return;
+    const seconds=block.reduce((s,e)=>s+e.seconds,0);
+    const moving=block.filter(e=>e.moved).reduce((s,e)=>s+e.seconds,0);
+    const first=points[block[0].i-1],last=points[block.at(-1).i];
+    const delta=first.alt===null||last.alt===null?null:last.alt-first.alt;
+    const threshold=Math.max(8,seconds*.32);
+    const kind=moving<seconds*.35?'rest':delta===null||Math.abs(delta)<threshold?'travel':delta<0?'down':'up';
+    add(block,kind);block=[];
+  }
+  for(const e of edges){
+    if(e.gap){finishBlock();add([e],'gap');continue}
+    block.push(e);
+    if(points[e.i].t-points[block[0].i-1].t>=20_000)finishBlock();
+  }
+  finishBlock();
+  const speedSamples=points.map(()=>null);
+  for(let i=0;i<edges.length;i++){
+    const e=edges[i];
+    if(e.gap)continue;
+    const span=[edges[i-1],e,edges[i+1]].filter(x=>x&&!x.gap).map(x=>x.speed).sort((a,b)=>a-b);
+    speedSamples[e.i]=span[Math.floor((span.length-1)/2)];
+  }
+  let distance=0,moving=0,peak=null,vertical=0,downDistance=0,recorded=0,completeAltitude=false;
+  for(const seg of segments){
+    seg.seconds=(points[seg.last].t-points[seg.first].t)/1000;
+    seg.distance=seg.edges.reduce((s,e)=>s+e.metres,0);
+    seg.moving=seg.edges.filter(e=>e.moved).reduce((s,e)=>s+e.seconds,0);
+    const startAlt=points[seg.first].alt,endAlt=points[seg.last].alt;
+    seg.delta=startAlt===null||endAlt===null||seg.kind==='gap'?null:endAlt-startAlt;
+    seg.peak=null;
+    for(let i=seg.first+1;i<=seg.last;i++){
+      const speed=speedSamples[i];if(speed!==null)seg.peak=Math.max(seg.peak??0,speed);
+    }
+    distance+=seg.distance;moving+=seg.moving;
+    if(seg.kind!=='gap')recorded+=seg.seconds;
+    if(seg.delta!==null&&seg.seconds>=5)completeAltitude=true;
+    if(seg.peak!==null)peak=Math.max(peak??0,seg.peak);
+    if(seg.kind==='down'){downDistance+=seg.distance;vertical+=Math.max(0,-seg.delta)}
+  }
+  const runs=segments.filter(s=>s.kind==='down'&&s.seconds>=15&&s.distance>=30);
+  const climbs=segments.filter(s=>s.kind==='up'&&s.seconds>=15&&s.delta>=12);
+  const heights=points.map(p=>p.alt).filter(Number.isFinite);
+  return {points,segments,speedSamples,distance,moving,peak,recorded,runs,climbs,downDistance,
+    vertical:completeAltitude?vertical:null, highest:heights.length?Math.max(...heights):null,
+    lowest:heights.length?Math.min(...heights):null,average:moving?distance/moving*3.6:null};
+}
+
+function sampleSkiTrack(start,resort){
+  const origin=resort==='藏王溫泉'?[38.166,140.412]:[36.920,138.451];
+  const steps=[
+    [15,0,0,0],[55,.010,.002,325],[42,-.008,.001,-310],[18,0,0,0],
+    [58,.011,-.001,370],[48,-.010,-.002,-352],[22,0,0,0],
+    [48,.008,.001,235],[37,-.008,.001,-225],[15,0,0,0]
+  ];
+  let [lat,lon]=origin,alt=650,t=start;
+  const points=[{lat,lon,t,altitude:alt,accuracy:5,altitudeAccuracy:8}];
+  for(const [n,dLon,dLat,dAlt] of steps){
+    for(let j=1;j<=n;j++){
+      points.push({lat:lat+dLat*j/n+Math.sin(Math.PI*j/n)*dLon*.12,
+        lon:lon+dLon*j/n,t:t+j*5000,altitude:alt+dAlt*j/n,accuracy:5,altitudeAccuracy:8});
+    }
+    lat+=dLat;lon+=dLon;alt+=dAlt;t+=5000*n;
+  }
+  return points;
+}
+
+const trailKm=m=>(m/1000).toFixed(2)+' km';
+const trailTime=s=>{
+  const n=Math.max(0,Math.round(s));
+  const h=Math.floor(n/3600),m=Math.floor(n/60)%60;
+  return h?h+' 小時 '+m+' 分':m?m+' 分 '+(n%60)+' 秒':n+' 秒';
+};
+const trailSpeed=v=>v===null?'—':Math.round(v)+' km/h';
+const trailHeight=v=>v===null?'—':Math.round(v)+' m';
+
+function drawTrailReview(container,record,raw){
+  const a=analyseTrail(raw);
+  if(a.points.length<2){
+    container.append(node('p','定位點不足，至少需要兩個有效定位點才能分析。','hint'));return;
+  }
+  const card=node('section','','trail-review');container.append(card);
+  const title=node('div','','spread');
+  title.append(node('h3','本次滑行總覽'),node('span',record.points?'示範資料':'GPS 估算','tag'));
+  card.append(title);
+  const metrics=node('dl','','trail-metrics');
+  const elapsed=Math.max(0,(record.end-record.start)/1000);
+  const items=[
+    ['移動距離',trailKm(a.distance)],['估算下滑距離',a.vertical===null?'—':trailKm(a.downDistance)],
+    ['最高速度',trailSpeed(a.peak)],['移動均速',trailSpeed(a.average)],
+    ['累計下降',trailHeight(a.vertical)],['最高海拔',trailHeight(a.highest)],
+    ['下滑趟數',a.vertical===null?'—':String(a.runs.length)],['上升段數',a.vertical===null?'—':String(a.climbs.length)],
+    ['記錄時長',trailTime(elapsed)],['移動時間',trailTime(a.moving)],
+    ['下滑時間',a.vertical===null?'—':trailTime(a.segments.filter(s=>s.kind==='down').reduce((total,s)=>total+s.seconds,0))],
+    ['最低海拔',trailHeight(a.lowest)]
+  ];
+  for(const [label,value] of items){
+    const item=node('div','');item.append(node('dt',label),node('dd',value));metrics.append(item);
+  }
+  card.append(metrics);
+  const hint=a.vertical===null?'這筆紀錄缺少可用的海拔資料，仍可查看速度、距離和軌跡。':
+    '上下滑依海拔和移動趨勢估算。上升段可能是搭乘纜車，判讀仍需實地驗證。';
+  card.append(node('p',hint,'hint'));
+  if(a.recorded===0){
+    card.append(node('p','定位點之間存在中斷，沒有連續段可供回顧。','hint'));return;
+  }
+  const map=svgNode('svg',{viewBox:'0 0 420 220',class:'trace trail-map',role:'img','aria-label':'滑行軌跡'},card);
+  const plotted=a.points.map(p=>project(p,14));
+  const minX=Math.min(...plotted.map(p=>p.x)),maxX=Math.max(...plotted.map(p=>p.x));
+  const minY=Math.min(...plotted.map(p=>p.y)),maxY=Math.max(...plotted.map(p=>p.y));
+  const w=maxX-minX,h=maxY-minY;
+  const factor=Math.min(382/(w||1),182/(h||1));
+  const xy=p=>[210+(p.x-minX-w/2)*factor,110+(p.y-minY-h/2)*factor];
+  const lines=a.segments.map(seg=>{
+    if(seg.kind==='gap')return null;
+    const coords=plotted.slice(seg.first,seg.last+1).map(xy);
+    return svgNode('polyline',{points:coords.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' '),
+      fill:'none',stroke:trailKinds[seg.kind].color,'stroke-width':3.5,'stroke-linejoin':'round',
+      'stroke-linecap':'round'},map);
+  });
+  const cursor=svgNode('circle',{r:6,fill:'#162c44',stroke:'#fff','stroke-width':2},map);
+  const legend=node('div','','trail-legend');
+  for(const kind of new Set(a.segments.map(s=>s.kind))){
+    const key=node('span',trailKinds[kind].label);key.style.setProperty('--kind',trailKinds[kind].color);legend.append(key);
+  }
+  card.append(legend);
+
+  const controls=node('div','','trail-chart-tabs');
+  const chart=svgNode('svg',{viewBox:'0 0 420 133',class:'trail-chart',role:'img','aria-label':'速度曲線'},document.createDocumentFragment());
+  const options=[['speed','速度'],['alt','海拔']];
+  for(const [kind,label] of options){
+    const b=node('button',label,'soft');b.dataset.metric=kind;b.onclick=()=>drawReviewChart(kind);controls.append(b);
+  }
+  const readout=node('p','','trail-readout');
+  const slider=node('input','');slider.type='range';slider.min=0;slider.max=a.points.length-1;slider.value=0;
+  slider.setAttribute('aria-label','沿滑行軌跡查看各時間的速度與海拔');
+  const selection=node('select','');selection.setAttribute('aria-label','選擇回顧路段');
+  selection.append(new Option('完整路段', ''));
+  const list=node('div','','trail-segments');
+  const start=a.points[0].t,end=a.points.at(-1).t;
+  const chartX=t=>42+364*(t-start)/(end-start);
+  let metric='speed',guide=null;
+  function updateCursor(){
+    const i=Number(slider.value),p=a.points[i],[x,y]=xy(plotted[i]);
+    cursor.setAttribute('cx',x);cursor.setAttribute('cy',y);
+    const vx=chartX(p.t);guide?.setAttribute('x1',vx);guide?.setAttribute('x2',vx);
+    readout.textContent=fmt(p.t)+' · '+trailSpeed(a.speedSamples[i])+' · '+trailHeight(p.alt);
+  }
+  function drawReviewChart(kind){
+    metric=kind;chart.setAttribute('aria-label',kind==='speed'?'速度曲線':'海拔曲線');
+    for(const b of controls.children)b.setAttribute('aria-pressed',String(b.dataset.metric===kind));
+    chart.replaceChildren();
+    const values=kind==='speed'?a.speedSamples:a.points.map(p=>p.alt);
+    const numbers=values.filter(Number.isFinite);
+    if(!numbers.length){
+      guide=null;svgNode('text',{x:210,y:65,'text-anchor':'middle',fill:'#526679'},chart,'沒有可用資料');return;
+    }
+    const low=kind==='speed'?0:Math.min(...numbers),high=Math.max(low+1,...numbers);
+    for(const ratio of [0,.5,1]){
+      const y=103-ratio*87,v=Math.round(low+(high-low)*ratio);
+      svgNode('line',{x1:42,x2:406,y1:y,y2:y,stroke:'#dce4ea'},chart);
+      svgNode('text',{x:37,y:y+4,'text-anchor':'end',fill:'#526679','font-size':11},chart,String(v));
+    }
+    const unit=kind==='speed'?'km/h':'m';
+    svgNode('text',{x:4,y:12,fill:'#526679','font-size':10},chart,unit);
+    svgNode('text',{x:42,y:124,fill:'#526679','font-size':11},chart,fmt(start));
+    svgNode('text',{x:406,y:124,'text-anchor':'end',fill:'#526679','font-size':11},chart,fmt(end));
+    const breaks=new Set(a.segments.filter(s=>s.kind==='gap').map(s=>s.last));
+    let path='',next=true;
+    values.forEach((v,i)=>{
+      if(!Number.isFinite(v)){next=true;return}
+      const y=103-87*(v-low)/(high-low);
+      path+=(next||breaks.has(i)?'M':'L')+chartX(a.points[i].t).toFixed(1)+' '+y.toFixed(1)+' ';next=false;
+    });
+    svgNode('path',{d:path,fill:'none',stroke:kind==='speed'?'#087664':'#7048a9','stroke-width':2.3},chart);
+    guide=svgNode('line',{x1:42,x2:42,y1:16,y2:103,stroke:'#263f57','stroke-dasharray':'3 3'},chart);updateCursor();
+  }
+  function chooseSegment(value){
+    selection.value=value;
+    const s=value===''?null:a.segments[Number(value)];
+    slider.min=s?.first??0;slider.max=s?.last??a.points.length-1;slider.value=slider.min;
+    lines.forEach((line,i)=>line?.setAttribute('opacity',!s||i===Number(value)?1:.2));
+    for(const button of list.children)button.setAttribute('aria-pressed',String(button.dataset.index===value));
+    updateCursor();
+  }
+  let descent=0;
+  a.segments.forEach((s,i)=>{
+    const label=a.runs.includes(s)?'第 '+(++descent)+' 趟下滑':trailKinds[s.kind].label;
+    selection.append(new Option(fmt(a.points[s.first].t)+' · '+label,String(i)));
+    const b=node('button','','trail-segment soft');
+    b.dataset.index=String(i);b.onclick=()=>chooseSegment(String(i));b.setAttribute('aria-pressed','false');
+    b.style.setProperty('--kind',trailKinds[s.kind].color);
+    b.append(node('b',label),node('small',fmt(a.points[s.first].t)+' · '+trailTime(s.seconds)),
+      node('span',s.kind==='gap'?'無可用軌跡':trailKm(s.distance)+' · '+trailSpeed(s.peak)+(s.delta===null?'':' · '+(s.delta>0?'+':'')+trailHeight(s.delta))));
+    list.append(b);
+  });
+  slider.oninput=updateCursor;selection.onchange=()=>chooseSegment(selection.value);
+  chart.onclick=e=>{
+    const box=chart.getBoundingClientRect(),fraction=Math.max(0,Math.min(1,((e.clientX-box.left)/box.width*420-42)/364));
+    const t=start+(end-start)*fraction;
+    let l=Number(slider.min),r=Number(slider.max);
+    while(l<r){const m=Math.floor((l+r)/2);if(a.points[m].t<t)l=m+1;else r=m}
+    slider.value=l;updateCursor();
+  };
+  card.append(controls,chart,readout,slider,node('h3','逐段回顧'),selection,list);
+  drawReviewChart(metric);
 }
 
 'use strict';
@@ -484,7 +752,8 @@ async function browserFix(fix,owner=session){
   const send=uploadLatest();
   if(track&&p.t>=track.start&&rawStore.get('track')?.id===track.id){
     try{
-      await appendTrailPoint(track.id,p);
+      const {altitude,altitudeAccuracy,accuracy,speed}=fix.coords;
+      await appendTrailPoint(track.id,{...p,altitude,altitudeAccuracy,accuracy,speed});
     }catch{toast('這支手機暫時無法儲存軌跡。')}
   }
   await send;
@@ -503,7 +772,7 @@ async function toggleSharing(){
 async function stopTrack(){
   if(!track)return;
   const done={...track,end:Math.min(Date.now(),state.expires)};
-  if(sample){demoLogs.unshift({...done,points:(state.resort==='藏王溫泉'?[[38.1654,140.4149],[38.1651,140.4144],[38.1647,140.4141]]:demoPath).map((p,i)=>point(...p,done.start+i*1000))});track=null}
+  if(sample){const points=sampleSkiTrack(done.start,state.resort);demoLogs.unshift({...done,end:points.at(-1).t,points});track=null}
   else{const list=(await get('logs'))||[];await put('logs',[done,...list.filter(x=>x.id!==done.id)]);track=null;await put('track',null);await configure()}
 }
 async function toggleTrack(){
@@ -654,16 +923,24 @@ map.addEventListener('wheel',e=>{if(!e.deltaY)return;e.preventDefault();const p=
 $('meetForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{const body={...chosen,name:$('meetName').value.trim(),time:parseTime($('meetTime').value)};
   if(!body.name||body.time<Date.now()-60000||body.time>state.expires)throw Error('請選擇雪團結束前的集合時間。');
   if(sample)state.meet={...body,id:'m',replies:{}};else state=publicView(await request('meet',body));$('meetDialog').close();draw()}catch(e){toast(e.message)}finally{busy=false}};
-function trace(list){const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');s.setAttribute('viewBox','0 0 300 140');s.setAttribute('class','trace');const pts=list.map(p=>project(p,14));
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;for(const p of pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y)}
-  const scale=Math.min(266/(maxX-minX||1),112/(maxY-minY||1));let d='';pts.forEach((p,i)=>{d+=(!i||list[i].t-list[i-1].t>90000?'M':'L')+(17+(p.x-minX)*scale).toFixed(1)+' '+(14+(p.y-minY)*scale).toFixed(1)+' '});
-  const path=document.createElementNS(ns,'path');for(const [k,v] of Object.entries({d,fill:'none',stroke:'#16786b','stroke-width':'3.5','stroke-linecap':'round'}))path.setAttribute(k,v);s.append(path);return s}
 async function showLogs(){
   tab='logs';show('lobby',false);show('mapScreen',false);show('logs',true);$('mapTab').className='';$('logTab').className='on';
-  logs=sample?demoLogs:(await get('logs'))||[];const el=$('entries');el.replaceChildren();
+  logs=sample?demoLogs.filter(l=>l.resort===state.resort):(await get('logs'))||[];
+  if(sample&&!logs.length){
+    const start=Date.now()-3600000,points=sampleSkiTrack(start,state.resort);
+    logs=[{id:'sample',title:'示範滑行',resort:state.resort,start,end:points.at(-1).t,points}];
+  }
+  const el=$('entries');el.replaceChildren();
   if(!logs.length)el.append(node('p','還沒有已儲存的滑行紀錄。開始記錄後，在收工時儲存就會出現在這裡。','hint'));
   for(const l of logs){const row=node('div','','entry');row.append(node('b',l.resort+' · '+l.title),node('p',new Date(l.start).toLocaleDateString()+' · '+fmt(l.start)+'–'+fmt(l.end)+' · '+Math.max(0,Math.round((l.end-l.start)/60000))+' 分鐘','hint'));
-    const b=node('button','查看軌跡','alt');b.onclick=async()=>{try{const pts=l.points||(native?await rpc('points',{id:l.id}):await readTrailPoints(l.id));row.append(node('p',pts.length+' 個有效定位點 · 超過 90 秒的缺口會分段顯示','hint'));if(pts.length>1)row.append(trace(pts));b.remove()}catch(e){toast(e.message)}};row.append(b);el.append(row)}
+    const b=node('button','分析回顧','alt');
+    b.onclick=async()=>{
+      b.disabled=true;
+      try{const pts=l.points||(native?await rpc('points',{id:l.id}):await readTrailPoints(l.id));drawTrailReview(row,l,pts);b.remove()}
+      catch(e){toast(e.message);b.disabled=false}
+    };
+    row.append(b);el.append(row);
+  }
 }
 action('back',()=>{if(session)displayGroup();else{tab='lobby';show('logs',false);show('lobby',true)}});action('demo',()=>sampleRoom());
 action('record',toggleTrack);action('toggleShare',toggleSharing);action('finish',()=>finish());action('localLogs',showLogs);
