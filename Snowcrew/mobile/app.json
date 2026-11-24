@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "雪伴 Snowcrew",
+    "slug": "snowcrew",
+    "version": "0.1.0",
+    "scheme": "snowcrew",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "app.snowcrew.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.snowcrew.mobile"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "雪伴在你開啟滑行記錄或分享位置時，會在鎖屏後繼續使用定位。",
+          "locationWhenInUsePermission": "雪伴使用定位在地圖上顯示你的位置。",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-sqlite"
+    ]
+  }
+}
