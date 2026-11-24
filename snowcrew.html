@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#eef2ef;color:#153d3e;font:16px/1.55 system-ui,"Microsoft JhengHei",sans-serif}main{max-width:790px;margin:auto;padding:16px 16px max(32px,env(safe-area-inset-bottom))}header,.row,.spread,nav,.brand{display:flex;align-items:center;gap:10px}.spread,header{justify-content:space-between}header{margin:1px 0 18px}.brand{font-weight:850;font-size:19px;letter-spacing:.04em}.brand svg{width:36px;height:36px}.kicker,small{font-size:12px;font-weight:650;color:#56716c}.kicker{letter-spacing:.15em;text-transform:uppercase;color:#a8d7c5}h1{font-size:clamp(30px,6vw,46px);line-height:1.14;letter-spacing:-.05em;margin:8px 0 12px}h2{font-size:21px;margin:0 0 8px}p{margin:6px 0 15px}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:12px;background:#145757;color:white;padding:10px 16px;font-weight:700;min-height:44px}button:disabled{opacity:.45}button.alt,nav button{background:#e6eeea;color:#174a47}button.soft{background:white;color:#235451;border:1px solid #ccd9d2}button.gold{background:#ffd68b;color:#3f321e}input,select{display:block;width:100%;background:#fafcf9;color:#143c3b;border:1px solid #c4d4cb;border-radius:10px;padding:11px;margin:4px 0 12px}label{font-size:14px;font-weight:700}article,.panel{padding:20px;border-radius:19px;background:white;border:1px solid #d7e1da;margin:12px 0}.hero{position:relative;overflow:hidden;background:linear-gradient(110deg,#103c40,#22615a);color:white;padding:25px;border-radius:22px}.hero svg{position:absolute;right:-2%;bottom:0;width:49%;opacity:.4;pointer-events:none}.hero>*:not(svg){position:relative}.hero p{max-width:32ch;color:#def1e9}.row{flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid article{margin:0}.tag{display:inline-block;border-radius:20px;font-size:12px;padding:4px 10px;font-weight:750;background:#dcece1;color:#235647}nav{gap:3px;background:#dfe8e2;padding:4px;border-radius:14px;margin:12px 0}nav button{flex:1;background:transparent}nav button.on{background:white;color:#154c48;box-shadow:0 1px 3px #17372b22}.map{height:clamp(320px,50vh,490px);position:relative;overflow:hidden;isolation:isolate;background:#dae8e0;touch-action:none;border-radius:18px}.layer,.art,.tiles,.pins{position:absolute;inset:0;pointer-events:none}.tiles img{position:absolute;width:256px;height:256px}.art{width:100%;height:100%;opacity:.72}.pin{position:absolute;transform:translate(-50%,-100%);border:2px solid white;border-radius:14px 14px 14px 2px;background:#17605d;color:white;font-size:12px;white-space:nowrap;min-height:28px;padding:3px 8px;pointer-events:auto;box-shadow:0 2px 5px #1235}.pin.meet{background:#ffcb77;color:#392a18}.pin.stale{background:#6e7878}.controls{position:absolute;right:9px;top:10px;display:grid;gap:4px}.controls button{padding:2px 9px;min-width:40px;min-height:40px}.mapnote,.attrib{position:absolute;bottom:5px;background:#fffffff0;font-size:10px;padding:1px 5px;border-radius:4px}.mapnote{left:5px}.attrib{right:5px;color:#1c5149}.person{display:flex;gap:10px;align-items:center;border-top:1px solid #e6ede7;padding:10px 0}.person button{margin-left:auto}.dot{width:10px;height:10px;border-radius:50%;background:#30846b}.dot.off{background:#98a3a2}.hint{font-size:13px;color:#526a64}.banner{padding:9px 13px;background:#fff3cf;border-radius:12px;margin:8px 0;color:#6d4814;font-size:14px}.entry{padding:12px 0;border-top:1px solid #dfe7e1}.entry b{display:block}.sheet{width:min(92vw,430px);border:0;border-radius:20px;color:#143c3b;padding:22px}.sheet::backdrop{background:#0b343880}.hide,[hidden]{display:none!important}#msg{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);max-width:92vw;width:max-content;background:#163e40;color:#fff;padding:10px 18px;border-radius:12px;z-index:9;box-shadow:0 3px 20px #0002}.teamtitle{margin:4px 0}.teamtitle h1{font-size:30px}.brand small{letter-spacing:.12em}.formtabs{margin-top:0}svg.trace{width:100%;height:150px;background:#edf3ef;border-radius:12px}#status{color:#506b65;margin-top:7px}@media(max-width:560px){main{padding:12px}.grid{grid-template-columns:1fr}.hero{padding:20px}article,.panel{padding:15px}.hero svg{width:52%}.brand small{font-size:10px}}
 
 #art{z-index:0;background-color:#eff4ed;background-image:linear-gradient(#a7beb14d 1px,transparent 1px),linear-gradient(90deg,#a7beb14d 1px,transparent 1px)}
-.tiles{z-index:1}.tiles img{opacity:0}.pins{z-index:2}.controls,.mapnote,.attrib,#compass,#mapScale,#retryMap{z-index:3}
+.tiles{z-index:1}.pins{z-index:2}.controls,.mapnote,.attrib,#compass,#mapScale,#retryMap{z-index:3}.attrib a{color:inherit}
 .landmark{position:absolute;white-space:nowrap;font-size:12px;font-weight:700;color:#415a57;transform:translate(-4px,-2px);text-shadow:0 1px 2px white,1px 0 white}
 .landmark:before{content:"";display:inline-block;width:6px;height:6px;background:#fdfdf8;border:2px solid #54716b;transform:rotate(45deg);margin-right:5px}
 #mapScale,#compass{position:absolute;background:#fffc;color:#304740;font-size:11px;font-weight:750;pointer-events:none}
@@ -794,11 +794,13 @@ function distance(a,b){const rad=Math.PI/180,dLat=(b.lat-a.lat)*rad,dLon=(b.lon-
   const h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;
   const m=6371000*2*Math.asin(Math.sqrt(Math.min(1,h)));return m>999?(m/1000).toFixed(1)+' km':Math.round(m)+' m'}
 let zoom=15,center=point(36.919,138.451);
+let awaitingMapPosition=false;
 const project=(p,z=zoom)=>{const n=256*2**z,s=Math.sin(Math.max(-85,Math.min(85,p.lat))*Math.PI/180);return {x:(p.lon+180)/360*n,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n}};
 const invert=(x,y,z=zoom)=>{const n=256*2**z;return point(Math.atan(Math.sinh(Math.PI*(1-2*Math.max(0,Math.min(n,y))/n)))*180/Math.PI,((x/n*360)%360+360)%360-180)};
 function fit(){if(!state)return;if(syncSkiView())return;const pts=state.members.map(m=>m.pos).filter(Boolean);if(latest)pts.push(latest);if(state.meet)pts.push(state.meet);
   const area=skiResorts[state.resort];if(area){const [s,w,n,e]=area.bounds;pts.splice(0,pts.length,...pts.filter(p=>p.lat>=s&&p.lat<=n&&p.lon>=w&&p.lon<=e));if(!pts.length)pts.push(point(s,w),point(n,e))}
-  if(!pts.length){center=state.resort==='藏王溫泉'?point(38.165,140.396):point(36.919,138.451);zoom=15}
+  awaitingMapPosition=!area&&!pts.length;
+  if(awaitingMapPosition){center=point(23.7,120.95);zoom=7}
   else{const xs=pts.map(p=>p.lon),ys=pts.map(p=>p.lat);center=point((Math.max(...ys)+Math.min(...ys))/2,(Math.max(...xs)+Math.min(...xs))/2);zoom=17;
   const w=$('map').clientWidth,h=$('map').clientHeight;
   while(zoom>2){const c=project(center);if(pts.every(p=>{const v=project(p);return Math.abs(v.x-c.x)<w*.39&&Math.abs(v.y-c.y)<h*.37}))break;zoom--}}
@@ -816,6 +818,27 @@ function makeLayer(tag,id,parent){
   const el=document.createElement(tag);el.id=id;parent.append(el);return el;
 }
 const grid=$('art'),scale=makeLayer('div','mapScale',$('map'));
+const roadTiles=$('tiles'),roadAttribution=node('a','© OpenStreetMap contributors');
+roadAttribution.href='https://www.openstreetmap.org/copyright';
+roadAttribution.target='_blank';roadAttribution.rel='noopener';
+function drawRoadTiles(w,h,x0,y0){
+  const visible=new Map([...roadTiles.children].map(img=>[img.dataset.tile,img]));
+  const limit=2**zoom;
+  for(let y=Math.max(0,Math.floor(y0/256));y<limit&&y<(y0+h)/256;y++){
+    for(let x=Math.floor(x0/256);x<(x0+w)/256;x++){
+      const key=zoom+'/'+x+'/'+y;
+      let img=visible.get(key);
+      if(!img){
+        img=document.createElement('img');img.alt='';img.draggable=false;img.dataset.tile=key;
+        img.src='https://tile.openstreetmap.org/'+zoom+'/'+((x%limit+limit)%limit)+'/'+y+'.png';
+        roadTiles.append(img);
+      }
+      img.style.left=(x*256-x0)+'px';img.style.top=(y*256-y0)+'px';
+      visible.delete(key);
+    }
+  }
+  for(const img of visible.values())img.remove();
+}
 const reliefImage=document.createElement('img');reliefImage.id='terrainRelief';reliefImage.alt='';reliefImage.draggable=false;
 const compass=makeLayer('span','compass',$('map'));compass.textContent='▲ 北';
 const retryMap=makeLayer('button','retryMap',$('map'));retryMap.className='soft';retryMap.textContent='重新載入底圖';retryMap.hidden=true;
@@ -823,6 +846,7 @@ retryMap.textContent='載入雪道線';retryMap.onclick=()=>{if(state&&skiResort
 function renderMap(){
   if(!state||syncSkiView())return;
   const el=$('map'),w=el.clientWidth,h=el.clientHeight;if(!w)return;
+  if(awaitingMapPosition&&!mapMoved&&!skiResorts[state.resort]&&(latest||state.meet||state.members.some(m=>m.pos)))return fit();
   const c=project(center),x0=c.x-w/2,y0=c.y-h/2;
   const metresPerPixel=40075016.686*Math.cos(center.lat*Math.PI/180)/(256*2**zoom);
   const power=10**Math.floor(Math.log10(84*metresPerPixel));
@@ -832,6 +856,8 @@ function renderMap(){
   grid.style.backgroundSize=pixels+'px '+pixels+'px';
   grid.style.backgroundPosition=(-x0%pixels)+'px '+(-y0%pixels)+'px';
   const slug=skiResorts[state.resort]?.slug,relief=bundledRelief[slug];
+  const roadMap=!slug&&location.protocol.startsWith('http');
+  if(roadMap)drawRoadTiles(w,h,x0,y0);else roadTiles.replaceChildren();
   grid.replaceChildren();
   if(relief){
     const unit=256*2**(zoom-14);
@@ -841,16 +867,22 @@ function renderMap(){
     grid.append(reliefImage);
   }
   for(const [lat,lon,name] of landmarks){
+    if(!slug)break;
     const v=project({lat,lon}),x=v.x-x0,y=v.y-y0;
     if(x<0||y<0||x>w||y>h)continue;
     const label=node('span',name,x>w-(name.length*11+28)?'landmark edge':'landmark');label.style.left=x+'px';label.style.top=y+'px';grid.append(label);
   }
   const message=drawSkiGeometry(w,h,x0,y0);
-  $('mapNote').textContent=picking?'點選集合座標':message;
+  $('mapNote').textContent=picking?'點選集合座標':roadMap
+    ?(awaitingMapPosition&&!mapMoved?'分享位置後聚焦到隊伍':''):message;
+  show('mapNote',!!$('mapNote').textContent);
   retryMap.hidden=!message.startsWith('未取得');
   const local=bundledPistes[slug];
   const ways=local||resortGeometry.get('pistes-v1-'+slug)?.ways;
-  $('attrib').textContent=local?'© OpenStreetMap · OpenSkiMap · ODbL':'© OpenStreetMap contributors · ODbL';if(relief)$('attrib').textContent+=' · 地形：國土地理院';show('attrib',!!ways?.length||!!relief);
+  const attribution=$('attrib');
+  if(roadMap){if(!attribution.contains(roadAttribution))attribution.replaceChildren(roadAttribution)}
+  else{attribution.textContent=local?'© OpenStreetMap · OpenSkiMap · ODbL':'© OpenStreetMap contributors · ODbL';if(relief)attribution.textContent+=' · 地形：國土地理院'}
+  show('attrib',roadMap||!!ways?.length||!!relief);
   const pins=$('pins'),focus=pins.contains(document.activeElement)?document.activeElement.dataset.mapFocus:null;pins.replaceChildren();
   function add(p,name,cls,info,key){const v=project(p),b=node('button',name,'pin '+cls);b.style.left=(v.x-x0)+'px';b.style.top=(v.y-y0)+'px';b.onclick=()=>{if(picking)choose(p);else toast(info)};b.dataset.mapFocus=key;pins.append(b);if(key===focus)b.focus({preventScroll:true})}
   for(const m of state.members){const self=m.id===session.id,p=self?(latest||m.pos):m.pos;if(p)add(p,self?'我':m.name,Date.now()-p.t>120000?'stale':self?'self':'',m.name+' · '+age(p.t),m.id)}

@@ -153,11 +153,13 @@ function distance(a,b){const rad=Math.PI/180,dLat=(b.lat-a.lat)*rad,dLon=(b.lon-
   const h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;
   const m=6371000*2*Math.asin(Math.sqrt(Math.min(1,h)));return m>999?(m/1000).toFixed(1)+' km':Math.round(m)+' m'}
 let zoom=15,center=point(36.919,138.451);
+let awaitingMapPosition=false;
 const project=(p,z=zoom)=>{const n=256*2**z,s=Math.sin(Math.max(-85,Math.min(85,p.lat))*Math.PI/180);return {x:(p.lon+180)/360*n,y:(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n}};
 const invert=(x,y,z=zoom)=>{const n=256*2**z;return point(Math.atan(Math.sinh(Math.PI*(1-2*Math.max(0,Math.min(n,y))/n)))*180/Math.PI,((x/n*360)%360+360)%360-180)};
 function fit(){if(!state)return;if(syncSkiView())return;const pts=state.members.map(m=>m.pos).filter(Boolean);if(latest)pts.push(latest);if(state.meet)pts.push(state.meet);
   const area=skiResorts[state.resort];if(area){const [s,w,n,e]=area.bounds;pts.splice(0,pts.length,...pts.filter(p=>p.lat>=s&&p.lat<=n&&p.lon>=w&&p.lon<=e));if(!pts.length)pts.push(point(s,w),point(n,e))}
-  if(!pts.length){center=state.resort==='藏王溫泉'?point(38.165,140.396):point(36.919,138.451);zoom=15}
+  awaitingMapPosition=!area&&!pts.length;
+  if(awaitingMapPosition){center=point(23.7,120.95);zoom=7}
   else{const xs=pts.map(p=>p.lon),ys=pts.map(p=>p.lat);center=point((Math.max(...ys)+Math.min(...ys))/2,(Math.max(...xs)+Math.min(...xs))/2);zoom=17;
   const w=$('map').clientWidth,h=$('map').clientHeight;
   while(zoom>2){const c=project(center);if(pts.every(p=>{const v=project(p);return Math.abs(v.x-c.x)<w*.39&&Math.abs(v.y-c.y)<h*.37}))break;zoom--}}
@@ -175,6 +177,27 @@ function makeLayer(tag,id,parent){
   const el=document.createElement(tag);el.id=id;parent.append(el);return el;
 }
 const grid=$('art'),scale=makeLayer('div','mapScale',$('map'));
+const roadTiles=$('tiles'),roadAttribution=node('a','© OpenStreetMap contributors');
+roadAttribution.href='https://www.openstreetmap.org/copyright';
+roadAttribution.target='_blank';roadAttribution.rel='noopener';
+function drawRoadTiles(w,h,x0,y0){
+  const visible=new Map([...roadTiles.children].map(img=>[img.dataset.tile,img]));
+  const limit=2**zoom;
+  for(let y=Math.max(0,Math.floor(y0/256));y<limit&&y<(y0+h)/256;y++){
+    for(let x=Math.floor(x0/256);x<(x0+w)/256;x++){
+      const key=zoom+'/'+x+'/'+y;
+      let img=visible.get(key);
+      if(!img){
+        img=document.createElement('img');img.alt='';img.draggable=false;img.dataset.tile=key;
+        img.src='https://tile.openstreetmap.org/'+zoom+'/'+((x%limit+limit)%limit)+'/'+y+'.png';
+        roadTiles.append(img);
+      }
+      img.style.left=(x*256-x0)+'px';img.style.top=(y*256-y0)+'px';
+      visible.delete(key);
+    }
+  }
+  for(const img of visible.values())img.remove();
+}
 const reliefImage=document.createElement('img');reliefImage.id='terrainRelief';reliefImage.alt='';reliefImage.draggable=false;
 const compass=makeLayer('span','compass',$('map'));compass.textContent='▲ 北';
 const retryMap=makeLayer('button','retryMap',$('map'));retryMap.className='soft';retryMap.textContent='重新載入底圖';retryMap.hidden=true;
@@ -182,6 +205,7 @@ retryMap.textContent='載入雪道線';retryMap.onclick=()=>{if(state&&skiResort
 function renderMap(){
   if(!state||syncSkiView())return;
   const el=$('map'),w=el.clientWidth,h=el.clientHeight;if(!w)return;
+  if(awaitingMapPosition&&!mapMoved&&!skiResorts[state.resort]&&(latest||state.meet||state.members.some(m=>m.pos)))return fit();
   const c=project(center),x0=c.x-w/2,y0=c.y-h/2;
   const metresPerPixel=40075016.686*Math.cos(center.lat*Math.PI/180)/(256*2**zoom);
   const power=10**Math.floor(Math.log10(84*metresPerPixel));
@@ -191,6 +215,8 @@ function renderMap(){
   grid.style.backgroundSize=pixels+'px '+pixels+'px';
   grid.style.backgroundPosition=(-x0%pixels)+'px '+(-y0%pixels)+'px';
   const slug=skiResorts[state.resort]?.slug,relief=bundledRelief[slug];
+  const roadMap=!slug&&location.protocol.startsWith('http');
+  if(roadMap)drawRoadTiles(w,h,x0,y0);else roadTiles.replaceChildren();
   grid.replaceChildren();
   if(relief){
     const unit=256*2**(zoom-14);
@@ -200,16 +226,22 @@ function renderMap(){
     grid.append(reliefImage);
   }
   for(const [lat,lon,name] of landmarks){
+    if(!slug)break;
     const v=project({lat,lon}),x=v.x-x0,y=v.y-y0;
     if(x<0||y<0||x>w||y>h)continue;
     const label=node('span',name,x>w-(name.length*11+28)?'landmark edge':'landmark');label.style.left=x+'px';label.style.top=y+'px';grid.append(label);
   }
   const message=drawSkiGeometry(w,h,x0,y0);
-  $('mapNote').textContent=picking?'點選集合座標':message;
+  $('mapNote').textContent=picking?'點選集合座標':roadMap
+    ?(awaitingMapPosition&&!mapMoved?'分享位置後聚焦到隊伍':''):message;
+  show('mapNote',!!$('mapNote').textContent);
   retryMap.hidden=!message.startsWith('未取得');
   const local=bundledPistes[slug];
   const ways=local||resortGeometry.get('pistes-v1-'+slug)?.ways;
-  $('attrib').textContent=local?'© OpenStreetMap · OpenSkiMap · ODbL':'© OpenStreetMap contributors · ODbL';if(relief)$('attrib').textContent+=' · 地形：國土地理院';show('attrib',!!ways?.length||!!relief);
+  const attribution=$('attrib');
+  if(roadMap){if(!attribution.contains(roadAttribution))attribution.replaceChildren(roadAttribution)}
+  else{attribution.textContent=local?'© OpenStreetMap · OpenSkiMap · ODbL':'© OpenStreetMap contributors · ODbL';if(relief)attribution.textContent+=' · 地形：國土地理院'}
+  show('attrib',roadMap||!!ways?.length||!!relief);
   const pins=$('pins'),focus=pins.contains(document.activeElement)?document.activeElement.dataset.mapFocus:null;pins.replaceChildren();
   function add(p,name,cls,info,key){const v=project(p),b=node('button',name,'pin '+cls);b.style.left=(v.x-x0)+'px';b.style.top=(v.y-y0)+'px';b.onclick=()=>{if(picking)choose(p);else toast(info)};b.dataset.mapFocus=key;pins.append(b);if(key===focus)b.focus({preventScroll:true})}
   for(const m of state.members){const self=m.id===session.id,p=self?(latest||m.pos):m.pos;if(p)add(p,self?'我':m.name,Date.now()-p.t>120000?'stale':self?'self':'',m.name+' · '+age(p.t),m.id)}
