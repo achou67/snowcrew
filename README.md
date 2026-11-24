@@ -26,10 +26,12 @@ node server.mjs
 
 套件含原始碼與已產生的本機介面。需要有網路的 Node/npm 開發環境。iOS 本機建置使用 macOS、Xcode 和開發簽署；Android 使用 Android SDK、JDK 17 和已開啟 USB 偵錯的測試手機。此包未含簽署好的安裝檔。
 
-1. 在 mobile 目錄新增 .env.local，內容為 `EXPO_PUBLIC_SNOWCREW_URL=https://你的服務網域`。兩個平台使用相同網址。
+1. App 預設連線至 `https://snowcrew.vercel.app`。如需切換伺服器，可在 mobile 目錄的 .env.local 設定 `EXPO_PUBLIC_SNOWCREW_URL=https://你的服務網域`，並重新建置。
 2. 在 mobile 目錄執行 `npm install`，接著執行 `npx expo install --check` 核對 SDK 相依版本。
 3. Android 執行 `npm run android -- --device`；iPhone 在 Mac 執行 `npm run ios -- --device`。開發版在連接 Metro 的環境試用。離開開發機前請產生包含 JS bundle 的 Release 組態，例如 Android 使用 `npm run android -- --variant release --device`，iOS 使用 `npm run ios -- --configuration Release --device`。
 4. 首次啟用位置分享或記錄時允許定位及背景使用；Android 會在持續定位時顯示通知。需要原生 build 測試背景功能。
+
+進入野澤示範團或實際雪團後，在「雪道＋隊友 GPS」點「開啟原生地圖」。原生地圖內可拖曳、雙指縮放、點隊友查看更新時間、長按設定集合點。原生地圖使用 MapLibre，需要開發或 Release 建置。
 5. 建立雪團後點「邀請朋友」傳到 LINE。朋友從邀請頁點「用已安裝的雪伴 App 加入」，或將連結貼入 App 的「加入雪團」。
 
 ## 雙機驗收

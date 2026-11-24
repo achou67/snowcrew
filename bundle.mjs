@@ -5,4 +5,6 @@ const reliefScript='const bundledRelief='+readFileSync(file('ski-terrain.json'),
 const html=readFileSync(file('screen.template.html'),'utf8').replace('/* APP_SCRIPT */',()=>pisteScript+'\n'+reliefScript+'\n'+['ski-map.js','ski-geometry.js','browser-trail.js','trail-analysis.js','trail-review.js','ui.js'].map(name=>readFileSync(file(name),'utf8')).join('\n'));
 writeFileSync(file('snowcrew.html'),html);
 writeFileSync(file('mobile/screen.generated.json'),JSON.stringify(html));
+const nozawa=JSON.parse(readFileSync(file('ski-terrain.json'),'utf8')).nozawa;
+writeFileSync(file('mobile/nozawa-relief.jpg'),Buffer.from(nozawa.src.split(',')[1],'base64'));
 

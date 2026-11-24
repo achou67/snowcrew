@@ -2,7 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as SQLite from 'expo-sqlite';
 
-export const base=(process.env.EXPO_PUBLIC_SNOWCREW_URL||'').trim().replace(/\/$/,'');
+export const base=(process.env.EXPO_PUBLIC_SNOWCREW_URL?.trim()||'https://snowcrew.vercel.app').replace(/\/$/,'');
 const task='snowcrew-location-v1';
 let db;
 function database(){
