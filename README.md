@@ -86,3 +86,7 @@ screen.template.html 為介面，ui.js 為互動邏輯，mobile/tracking.js 為�
 ### 地形陰影
 
 野澤與藏王的地形底圖由日本國土地理院「陰影起伏図」z14 圖磚拼接並轉為 JPEG。來源：https://maps.gsi.go.jp/development/ichiran.html 。檔案 `ski-terrain.json` 內嵌底圖及其 Web Mercator 圖磚範圍。
+
+## License / 授權
+
+Snowcrew 原創程式碼與文件採 [MIT License](LICENSE)。第三方雪道資料、地形底圖和外部圖資保留各自的授權與使用條款，詳見 [第三方圖資](THIRD_PARTY_NOTICES.md)。
