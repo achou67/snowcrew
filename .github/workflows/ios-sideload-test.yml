@@ -53,7 +53,7 @@ jobs:
           xcrun vtool -show-build "$app/$executable" | grep -E 'platform[[:space:]]+IOS$'
           mkdir -p "$RUNNER_TEMP/snowcrew-package/Payload" ios-test-output
           ditto "$app" "$RUNNER_TEMP/snowcrew-package/Payload/$(basename "$app")"
-          ditto -c -k "$RUNNER_TEMP/snowcrew-package/Payload" ios-test-output/Snowcrew-iPhone-test.ipa
+          ditto -c -k --keepParent "$RUNNER_TEMP/snowcrew-package/Payload" ios-test-output/Snowcrew-iPhone-test.ipa
           unzip -Z1 ios-test-output/Snowcrew-iPhone-test.ipa | grep -E '^Payload/[^/]+\.app/main\.jsbundle$'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
