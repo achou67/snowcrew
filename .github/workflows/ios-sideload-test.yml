@@ -1,0 +1,63 @@
+name: iPhone sideload test
+on:
+  push:
+    branches:
+      - codex/ios-sideload-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_SNOWCREW_URL: https://snowcrew.vercel.app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Generate the bundled app and iOS project
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          node ../bundle.mjs
+          npx --no-install expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+      - name: Compile unsigned iPhone release build
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          workspaces=(ios/*.xcworkspace)
+          workspace="${workspaces[0]}"
+          test -d "$workspace"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/snowcrew-ios" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+      - name: Validate and package the iPhone build
+        run: |
+          set -euo pipefail
+          apps=("$RUNNER_TEMP/snowcrew-ios/Build/Products/Release-iphoneos/"*.app)
+          app="${apps[0]}"
+          test -d "$app"
+          test -s "$app/main.jsbundle"
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist" | grep -q location
+          /usr/libexec/PlistBuddy -c 'Print :NSLocationAlwaysAndWhenInUseUsageDescription' "$app/Info.plist"
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          xcrun vtool -show-build "$app/$executable" | grep -E 'platform[[:space:]]+IOS$'
+          mkdir -p "$RUNNER_TEMP/snowcrew-package/Payload" ios-test-output
+          ditto "$app" "$RUNNER_TEMP/snowcrew-package/Payload/$(basename "$app")"
+          ditto -c -k "$RUNNER_TEMP/snowcrew-package/Payload" ios-test-output/Snowcrew-iPhone-test.ipa
+          unzip -Z1 ios-test-output/Snowcrew-iPhone-test.ipa | grep -E '^Payload/[^/]+\.app/main\.jsbundle$'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Snowcrew-iPhone-test
+          path: ios-test-output/Snowcrew-iPhone-test.ipa
+          if-no-files-found: error
+          retention-days: 14
