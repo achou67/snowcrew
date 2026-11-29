@@ -31,7 +31,7 @@ async function request(op,data={},s=session){
   let r;try{r=await fetch(base+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(s?.key||'')},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})}catch{throw Error('暫時連不上雪團服務。')}
   const j=await r.json();if(!r.ok)throw Error(j.error);return j;
 }
-function selectForm(join){if(join&&!joining){$('joinShare').checked=true;$('joinRecord').checked=true}joining=join;show('createFields',!join);show('joinFields',join);show('joinOptions',join);$('joinTab').setAttribute('aria-pressed',join);$('createTab').setAttribute('aria-pressed',!join);$('joinTab').className=join?'on':'';$('createTab').className=join?'':'on';$('submitRoom').textContent=join?'加入雪團':'建立雪團';show('openApp',join&&!native&&!!base)}
+function selectForm(join){if(join!==joining){$('joinShare').checked=true;$('joinRecord').checked=true}joining=join;show('createFields',!join);show('joinFields',join);show('joinOptions',true);$('joinTab').setAttribute('aria-pressed',join);$('createTab').setAttribute('aria-pressed',!join);$('joinTab').className=join?'on':'';$('createTab').className=join?'':'on';$('submitRoom').textContent=join?'加入雪團':'建立雪團';show('openApp',join&&!native&&!!base)}
 function codeFrom(v){const m=v.trim().match(/(?:[#?]join=|snowcrew:\/\/join\/|^)([a-f0-9]{16})(?:$|[&#])/i);if(!m)throw Error('請確認邀請連結或 16 碼邀請碼。');return m[1].toLowerCase()}
 function acceptInvite(v){if(!v)return;try{const code=codeFrom(v);if(session){if(session.code!==code)toast('請先結束目前雪團，再加入新的邀請。');return}selectForm(true);$('invite').value=code}catch{}}
 window.acceptInvite=acceptInvite;
@@ -62,7 +62,7 @@ async function roomSubmit(e){e.preventDefault();if(busy)return;busy=true;
   try{await flushHide();const name=$('nick').value.trim();
     const body=joining?{name,code:codeFrom($('invite').value)}:{name,resort:$('resort').value,title:$('titleInput').value.trim(),expires:parseTime($('endTime').value)};
     if(!joining&&!(body.expires>Date.now()))throw Error('請選今天稍晚的結束時間。');
-    const autoShare=joining&&$('joinShare').checked, autoRecord=joining&&$('joinRecord').checked;
+    const autoShare=$('joinShare').checked, autoRecord=$('joinRecord').checked;
     const r=await request(joining?'join':'create',body);session={code:r.code,id:r.id,key:r.key};state=publicView(r);lastSync=Date.now();offline=false;
     await put('session',session);await put('snapshot',state);resetSkiView();mapMoved=false;displayGroup();fit();
     if(autoShare||autoRecord)await activateJoinPreferences(autoShare,autoRecord);
@@ -192,6 +192,7 @@ async function finish(expired=false){
   if(!sample){await put('session',null);await put('snapshot',null)}
   session=null;state=null;sharing=null;latest=null;queuedPosition=null;sample=false;picking=false;offline=false;tab='lobby';mapMoved=false;show('group',false);show('logs',false);show('lobby',true);$('mode').textContent='滑雪同行';
   for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+  $('joinShare').checked=true;$('joinRecord').checked=true;
   acceptInvite(location.hash);
   if(expired)toast('雪團時間已到，已結束今天的活動。')
 }
