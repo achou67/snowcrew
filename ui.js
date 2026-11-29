@@ -374,9 +374,23 @@ function draw(){
   if(focus)document.querySelector('[data-group-focus="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
   if(tab==='map')renderMap()
 }
-async function cancelMeeting(meetId){
-  if(busy||state.meet?.id!==meetId||!confirm('撤銷集合點？隊友將看不到原本的集合位置與回覆。'))return;
-  busy=true;
+let pendingMeetingCancel=null;
+function cancelMeeting(meetId){
+  if(busy||state?.meet?.id!==meetId)return;
+  pendingMeetingCancel=meetId;
+  $('cancelMeetingName').textContent=state.meet.name;
+  $('cancelMeetingDialog').showModal();
+  $('keepMeeting').focus();
+}
+action('keepMeeting',()=>{$('cancelMeetingDialog').close();pendingMeetingCancel=null});
+$('cancelMeetingDialog').addEventListener('cancel',()=>{pendingMeetingCancel=null});
+action('confirmCancelMeeting',async()=>{
+  const meetId=pendingMeetingCancel;pendingMeetingCancel=null;$('cancelMeetingDialog').close();
+  if(!meetId||state?.meet?.id!==meetId)return;
+  await removeMeeting(meetId);
+});
+async function removeMeeting(meetId){
+  if(state?.meet?.id!==meetId)return;
   try{
     if(sample)state.meet=null;
     else{
@@ -386,7 +400,7 @@ async function cancelMeeting(meetId){
     draw();
     $('pick').focus({preventScroll:true});
     toast('已撤銷集合點。');
-  }catch(e){toast(e.message)}finally{busy=false}
+  }catch(e){toast(e.message)}
 }
 function choose(p,stationName){
   const area=skiResorts[state.resort];
