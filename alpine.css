@@ -98,3 +98,46 @@ body.map-picking #map { cursor: crosshair; }
   #map .controls { bottom: 61px; }
 }
 @media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
+
+/* Compact journal and independent review screen */
+.lobby-intro { padding-top: clamp(12px,4vw,40px); }
+.lobby-intro h1 { font-size: clamp(42px,9vw,76px); }
+.lobby-links { margin-bottom: 14px; display:flex; gap:8px; }
+.lobby-links button { flex:1; min-width:0; font-size:.86rem; }
+.logs { max-width:720px; margin-inline:auto; }
+.log-page-heading { margin:12px 0 18px; }
+.log-page-heading h2,.log-detail-heading h2 { margin:0; font-size:1.45rem; }
+.log-month { font-size:.83rem; color:var(--muted); margin:20px 0 8px; }
+.log-card { background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:14px; margin:0 0 12px; box-shadow:0 3px 12px #102c4509; }
+.log-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.log-heading { min-width:0; }
+.log-heading h3 { margin:0 0 3px; font-size:1.15rem; }
+.log-heading p { margin:0; font-size:.78rem; overflow-wrap:anywhere; }
+.log-menu { position:relative; flex:0 0 auto; }
+.log-menu summary { list-style:none; display:grid; place-items:center; width:44px; height:44px; cursor:pointer; font-size:24px; color:var(--muted); border-radius:12px; }
+.log-menu summary::-webkit-details-marker { display:none; }
+.log-menu[open] .log-delete { position:absolute; right:0; top:44px; z-index:4; white-space:nowrap; color:#a32929; background:white; box-shadow:var(--shadow); }
+.log-open { display:block; width:100%; color:var(--ink); background:transparent; padding:0; text-align:left; border:0; border-radius:12px; font-weight:normal; margin-top:10px; }
+.log-open:active { filter:none; background:var(--snow-page); }
+.log-preview { display:grid; place-items:center; min-height:100px; background:#e8f0ef; overflow:hidden; border-radius:12px; position:relative; }
+.log-thumbnail { display:block; width:100%; height:134px; overflow:hidden; }
+.log-map-credit { position:absolute; bottom:2px; right:4px; font-size:8px; background:#ffffffd9; color:#3c5363; padding:2px 3px; }
+.log-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:13px 0; }
+.log-stats dt { font-size:.72rem; color:var(--muted); margin-bottom:4px; }
+.log-stats dd { margin:0; font-size:clamp(.83rem,3.4vw,1.15rem); font-weight:750; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.log-link { display:block; border-top:1px solid var(--line); padding-top:12px; color:var(--accent); font-size:.85rem; font-weight:700; }
+.log-empty { padding:24px 14px; text-align:center; }
+.log-detail-heading { display:flex; gap:12px; align-items:center; margin:10px 0; }
+.log-detail-heading p { margin:3px 0 0; font-size:.8rem; }
+.log-detail-open .crew-nav,.log-detail-open .crew-top,.log-detail-open .app-masthead { display:none; }
+body.log-detail-open main { padding-bottom:calc(20px + var(--safe-bottom)); }
+#logDetail .trail-review { border:0; padding:0; margin-top:14px; background:transparent; }
+#logDetail .trail-review > .spread h3 { margin:0; }
+#logDetail .trail-review > .spread { margin-bottom:10px; }
+#logDetail .trail-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#logDetail .trail-map { max-height:none; }
+#logDetail .map-credit { font-size:.65rem; margin:4px 0; }
+.review-extra { border:1px solid var(--line); border-radius:13px; padding:0 10px; background:white; margin:12px 0; }
+.review-extra summary { padding:12px 0; cursor:pointer; font-size:.86rem; font-weight:700; }
+.review-extra .trail-metrics { margin:0 0 10px; }
+@media(max-width:560px){ .logs{margin-inline:7px;} .lobby-links{margin-inline:7px;} }
