@@ -73,6 +73,21 @@ try{
   await a.ev("document.querySelector('[data-route=forest]').dispatchEvent(new MouseEvent('click',{bubbles:true}))");
   assert.ok((await a.ev("$('skiDetail').textContent")).includes('林間'));
   await a.ev("$('officialTab').click()");assert.equal(await a.ev("!$('officialPanel').hidden && $('pistePoster').src===skiResorts['野澤溫泉'].image"),true);
+  // Reproduce official-map -> journal -> analysis -> return while a periodic tick runs.
+  await a.click('logTab');
+  await a.wait("!!document.querySelector('.log-open')");
+  const beforeHiddenFit=await a.ev("zoom");
+  await a.ev("mapMoved=false;fit();tick()");
+  assert.equal(await a.ev("zoom"),beforeHiddenFit,'hidden map must not change zoom');
+  await a.ev("document.querySelector('.log-menu-toggle').click()");
+  assert.ok(await a.ev("!document.querySelector('.log-menu-panel').hidden"));
+  await a.ev("document.querySelector('.log-menu-panel button:last-child').click()");
+  await a.ev("document.querySelector('.log-open').click()");
+  await a.wait("!$('logDetail').hidden && !!document.querySelector('.trail-review .trail-map')");
+  await a.click('closeLogDetail');await a.click('back');
+  await a.wait("skiView==='gps' && !$('map').hidden && zoom>=12 && !!document.querySelector('#art #terrainRelief')");
+  assert.equal(await a.ev("state.resort"),'野澤溫泉');
+  assert.ok(await a.ev("!document.querySelector('#mapScale').textContent.includes('2000 km')"));
   await a.offline(true);
   await a.ev("$('gpsTab').click()");await a.wait("!!document.querySelector('.gpsWays path')");
   assert.ok(await a.ev("document.querySelectorAll('.gpsWays path').length >= 24 && !document.getElementById('mapLegend').hidden && document.querySelectorAll('.pin').length === 3 && !resortGeometry.has('pistes-v1-nozawa')"));
@@ -90,8 +105,8 @@ try{
   assert.ok(Math.abs(next.land-first.land-21)<.1 && Math.abs(next.pin-first.pin-21)<.1,'landmark and teammate move together');
   await a.ev("$('pick').click()");await a.wait("picking && !busy");
   await a.ev("let before=JSON.stringify(center);map.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));if(before===JSON.stringify(center))throw Error('Keyboard pan failed');map.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));$('meetName').value='山麓站';$('meetForm').requestSubmit()");
-  await a.wait("state.meet?.name==='山麓站'");await a.ev("$('record').click()");await a.wait("!!track && $('recordDialog').open");await a.click('saveRecord');await a.click('confirmSave');await a.wait("!track");await a.ev("$('logTab').click()");await a.wait("!!document.querySelector('.entry button')");await a.ev("document.querySelector('.entry button').click()");await a.wait("!!document.querySelector('.trace')");
-  assert.ok(await a.ev("document.querySelector('.trail-metrics').textContent.includes('下滑趟數3')"));
+  await a.wait("state.meet?.name==='山麓站'");await a.ev("$('record').click()");await a.wait("!!track && $('recordDialog').open");await a.click('saveRecord');await a.click('confirmSave');await a.wait("!track");await a.ev("$('logTab').click()");await a.wait("!!document.querySelector('.log-open')");await a.ev("document.querySelector('.log-open').click()");await a.wait("!!document.querySelector('.trace')");
+  assert.ok(await a.ev("document.querySelector('.review-extra').textContent.includes('下滑趟數3')"));
   await a.ev("document.querySelector('[data-metric=alt]').click()");
   assert.equal(await a.ev("document.querySelector('.trail-chart').getAttribute('aria-label')"),'海拔曲線');
   await a.ev("const run=[...document.querySelectorAll('.trail-segment')].find(b=>b.textContent.includes('第 2 趟'));run.click()");
@@ -126,7 +141,7 @@ try{
   await b.ev("Array.from($('meeting').querySelectorAll('button')).find(el=>el.textContent==='會到').click()");
   await b.wait("state.meet.replies[session.id]==='會到'");
   await a.ev("refresh()");
-  assert.ok((await a.ev("$('meeting').textContent")).includes('B：會到'));
+  assert.ok((await a.ev("$('meeting').textContent")).includes('B會到'));
   console.log('Both clients share station coordinates, meeting identity and RSVP.');
   assert.equal(await b.ev("$('meeting').textContent.includes('撤銷集合點')"),false);
   await a.click('gpsTab');
@@ -135,7 +150,7 @@ try{
   await a.ev("window.confirm=()=>true;[...$('meeting').querySelectorAll('button')].find(b=>b.textContent==='撤銷集合點').click()");
   await a.wait("!busy && state.meet===null && !document.querySelector('.pin.meet')");
   await b.ev("refresh()");
-  await b.wait("state.meet===null && !$('meeting').textContent.includes('B：會到') && !document.querySelector('.pin.meet')");
+  await b.wait("state.meet===null && !$('meeting').textContent.includes('B會到') && !document.querySelector('.pin.meet')");
   console.log('Cancelling a meeting removes the pin and RSVP for both clients.');
 
   await a.foreground();
@@ -175,7 +190,7 @@ try{
   await a.offline(false);
   await waitForPeer("state.members.find(m=>m.name==='A').pos===null");
   await a.click('record');await a.click('saveRecord');await a.click('confirmSave');await a.wait("!track && !busy");await a.click('logTab');
-  await a.wait("!!document.querySelector('.entry button')");await a.ev("document.querySelector('.entry button').click()");
+  await a.wait("!!document.querySelector('.log-open')");await a.ev("document.querySelector('.log-open').click()");
   await a.wait("!!document.querySelector('.trace')");
   assert.ok(await a.ev("document.querySelector('.trail-review').textContent.includes('缺少可用的海拔資料')"));
   const saved=await a.ev("(async()=>({count:(await readTrailPoints(logs[0].id)).length,hasOffline:(await readTrailPoints(logs[0].id)).some(p=>p.lat===36.9217)}))()");
