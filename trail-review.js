@@ -8,7 +8,7 @@ const trailSpeed=v=>v===null?'—':Math.round(v)+' km/h';
 const trailHeight=v=>v===null?'—':Math.round(v)+' m';
 
 function drawTrailReview(container,record,raw){
-  const a=analyseTrail(raw);
+  const a=analyseTrail(raw,log.pauses);
   if(a.points.length<2){
     container.append(node('p','定位點不足，至少需要兩個有效定位點才能分析。','hint'));return;
   }

@@ -103,3 +103,26 @@ async function readTrailPoints(id) {
   }
   return sampled;
 }
+
+async function removeBrowserLog(id) {
+  const remove = async () => {
+    const db = await openTrailDatabase();
+    if (db) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('points', 'readwrite');
+        tx.objectStore('points').delete(trailRange(id));
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    }
+    localStorage.removeItem('snow.trail.' + id);
+    const prefix = trailSlotPrefix(id);
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(prefix)) localStorage.removeItem(key);
+    }
+    rawStore.set('logs', (rawStore.get('logs') || []).filter(log => log.id !== id));
+  };
+  if (navigator.locks) await navigator.locks.request(trailSlotPrefix(id), remove);
+  else await remove();
+}

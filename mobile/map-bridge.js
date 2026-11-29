@@ -3,7 +3,8 @@ if(native&&!window.syncNativeMap){
   const nativeMapButton=node('button','開啟原生地圖','soft');
   nativeMapButton.hidden=true;
   nativeMapButton.style.cssText='width:100%;margin:4px 0 8px';
-  $('map').before(nativeMapButton);
+  $('status').after(nativeMapButton);
+  nativeMapButton.id='nativeMapButton';
   const sync=syncSkiView;
   syncSkiView=()=>{
     const guide=sync();
@@ -18,7 +19,7 @@ if(native&&!window.syncNativeMap){
       meet:state.meet&&{id:state.meet.id,name:state.meet.name,lat:state.meet.lat,lon:state.meet.lon,time:state.meet.time},
     };
   }
-  nativeMapButton.onclick=()=>{const snapshot=nativeMapSnapshot();if(snapshot)void rpc('openNativeMap',snapshot).catch(error=>toast(error.message))};
+  nativeMapButton.onclick=()=>{if($('settingsDialog').open)$('settingsDialog').close();const snapshot=nativeMapSnapshot();if(snapshot)void rpc('openNativeMap',snapshot).catch(error=>toast(error.message))};
   window.syncNativeMap=()=>window.ReactNativeWebView.postMessage(JSON.stringify({op:'syncNativeMap',data:nativeMapSnapshot()}));
   window.chooseNativeMeet=({room,lat,lon})=>{
     if(nativeMapSnapshot()?.room===room&&Number.isFinite(lat)&&Number.isFinite(lon))choose(point(lat,lon));

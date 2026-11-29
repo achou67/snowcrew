@@ -46,6 +46,27 @@ try{
   }
   const a=await tab(),b=await tab();
   await a.ev("$('demo').click()");await a.wait("sample && !$('group').hidden");
+  await a.click('overviewTab');
+  await a.ev("const teammate=state.members.find(m=>m.id!==session.id && m.pos);const locate=$('people').querySelector('[data-group-focus='+CSS.escape(teammate.id)+']');locate.scrollIntoView({block:'center'});locate.click()");
+  await a.wait("skiView==='gps' && document.activeElement.dataset.mapFocus===teammate.id && document.activeElement.getBoundingClientRect().top>=0 && document.activeElement.getBoundingClientRect().bottom<=innerHeight");
+  assert.ok(await a.ev("center.lat===teammate.pos.lat && center.lon===teammate.pos.lon"));
+  await a.ev("$('fit').click();window.scrollTo(0,0)");
+  console.log('Locating a teammate scrolls to their GPS pin from the resort guide.');
+  await a.click('overviewTab');
+  await a.ev("document.querySelector('[aria-label=長坂站]').dispatchEvent(new MouseEvent('click',{bubbles:true}));$('skiDetail').querySelector('button').click()");
+  assert.equal(await a.ev("$('meetName').value"),'長坂站');
+  assert.equal(await a.ev("document.activeElement.textContent"),'送出集合點');
+  await a.ev("$('meetForm').requestSubmit()");
+  assert.equal(await a.ev("state.meet.name"),'長坂站');
+  await a.ev("choose({...state.meet});");
+  assert.equal(await a.ev("$('meetName').value"),'長坂站附近');
+  await a.click('cancelMeet');
+  await a.ev("choose(point(36.90,138.47));");
+  assert.equal(await a.ev("$('meetName').value"),'地圖集合點');
+  await a.ev("$('meetName').value='纜車入口旁';$('meetForm').requestSubmit()");
+  assert.equal(await a.ev("state.meet.name"),'纜車入口旁');
+  await a.ev("sampleRoom();window.scrollTo(0,0)");
+  console.log('Meeting names are prefilled from stations or map points, ready to submit or edit.');
   assert.ok(await a.ev("!$('map').hidden && $('gpsTab').getAttribute('aria-pressed')==='true' && $('skiToolbar').firstElementChild.id==='gpsTab' && !!document.querySelector('.gpsWays path')"));
   await a.click('overviewTab');
   assert.equal(await a.ev("!$('skiDiagram').hidden && $('map').hidden && document.querySelectorAll('[data-route]').length===8"),true);
@@ -60,6 +81,7 @@ try{
   const mapBefore=await a.ev("({z:zoom,x:Number.parseFloat(document.querySelector('.landmark').style.left)})");
   await a.ev("$('plus').click()");
   assert.equal(await a.ev("zoom"),mapBefore.z+1);
+  assert.ok(await a.ev("document.querySelector('#map > .gpsWays .routeLabel')?.textContent && document.querySelector('#map > .gpsWays path')"));
   await a.ev("$('fit').click()");await a.wait("!busy");
   const position=()=>a.ev("({land:parseFloat(document.querySelector('.landmark').style.left),pin:parseFloat(document.querySelector('.pin').style.left),left:$('map').getBoundingClientRect().left,top:$('map').getBoundingClientRect().top})");
   const first=await position(),x=first.left+34,y=first.top+85;
@@ -68,7 +90,7 @@ try{
   assert.ok(Math.abs(next.land-first.land-21)<.1 && Math.abs(next.pin-first.pin-21)<.1,'landmark and teammate move together');
   await a.ev("$('pick').click()");await a.wait("picking && !busy");
   await a.ev("let before=JSON.stringify(center);map.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));if(before===JSON.stringify(center))throw Error('Keyboard pan failed');map.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));$('meetName').value='山麓站';$('meetForm').requestSubmit()");
-  await a.wait("state.meet?.name==='山麓站'");await a.ev("$('record').click()");await a.wait("!!track");await a.ev("$('record').click()");await a.wait("!track");await a.ev("$('logTab').click()");await a.wait("!!document.querySelector('.entry button')");await a.ev("document.querySelector('.entry button').click()");await a.wait("!!document.querySelector('.trace')");
+  await a.wait("state.meet?.name==='山麓站'");await a.ev("$('record').click()");await a.wait("!!track && $('recordDialog').open");await a.click('saveRecord');await a.click('confirmSave');await a.wait("!track");await a.ev("$('logTab').click()");await a.wait("!!document.querySelector('.entry button')");await a.ev("document.querySelector('.entry button').click()");await a.wait("!!document.querySelector('.trace')");
   assert.ok(await a.ev("document.querySelector('.trail-metrics').textContent.includes('下滑趟數3')"));
   await a.ev("document.querySelector('[data-metric=alt]').click()");
   assert.equal(await a.ev("document.querySelector('.trail-chart').getAttribute('aria-label')"),'海拔曲線');
@@ -83,7 +105,7 @@ try{
   await a.click('closeInvite');
   await b.navigate(invite); // A hash-only navigation when the recipient already has the lobby open.
   await b.wait("!$('joinFields').hidden && $('invite').value==="+JSON.stringify(code));
-  await b.ev("$('nick').value='B';$('roomForm').requestSubmit()");await b.wait("state?.members.length===2");
+  await b.ev("$('nick').value='B';$('joinShare').checked=false;$('joinRecord').checked=false;$('roomForm').requestSubmit()");await b.wait("state?.members.length===2");
   const bId=await b.ev("session.id");
   await b.ev("window.qaOldDocument=true;setTimeout(()=>location.reload(),0)");
   await b.wait("!window.qaOldDocument && typeof state!=='undefined' && state?.members.length===2 && document.readyState==='complete'");
@@ -106,10 +128,20 @@ try{
   await a.ev("refresh()");
   assert.ok((await a.ev("$('meeting').textContent")).includes('B：會到'));
   console.log('Both clients share station coordinates, meeting identity and RSVP.');
+  assert.equal(await b.ev("$('meeting').textContent.includes('撤銷集合點')"),false);
+  await a.click('gpsTab');
+  await a.ev("window.confirm=()=>false;[...$('meeting').querySelectorAll('button')].find(b=>b.textContent==='撤銷集合點').click()");
+  assert.ok(await a.ev("!!state.meet && !!document.querySelector('.pin.meet')"));
+  await a.ev("window.confirm=()=>true;[...$('meeting').querySelectorAll('button')].find(b=>b.textContent==='撤銷集合點').click()");
+  await a.wait("!busy && state.meet===null && !document.querySelector('.pin.meet')");
+  await b.ev("refresh()");
+  await b.wait("state.meet===null && !$('meeting').textContent.includes('B：會到') && !document.querySelector('.pin.meet')");
+  console.log('Cancelling a meeting removes the pin and RSVP for both clients.');
 
   await a.foreground();
   await a.click('record');await a.wait("!!track && !!latest && !busy");
-  await a.click('toggleShare');
+  await a.click('closeRecording');await a.click('crewSettings');await a.click('toggleShare');
+  await a.click('closeSettings');
   await a.wait("!!sharing");
   // Supply a fresh sensor fix at the same position after consent.
   await a.fix(36.92,138.453);
@@ -137,12 +169,12 @@ try{
     throw Error('Peer state did not converge: '+expression);
   };
   await waitForPeer("state.members.find(m=>m.name==='A').pos?.lat===36.9211");
-  await a.offline(true);await a.click('toggleShare');await a.wait("!sharing && !!track && !busy");
+  await a.offline(true);await a.click('crewSettings');await a.click('toggleShare');await a.wait("!sharing && !!track && !busy");await a.click('closeSettings');
   await sleep(4200);await a.fix(36.9217,138.4544);await a.wait("latest?.lat===36.9217");
   await b.ev("refresh()");assert.equal(await b.ev("state.members.find(m=>m.name==='A').pos?.lat"),36.9211);
   await a.offline(false);
   await waitForPeer("state.members.find(m=>m.name==='A').pos===null");
-  await a.click('record');await a.wait("!track && !busy");await a.click('logTab');
+  await a.click('record');await a.click('saveRecord');await a.click('confirmSave');await a.wait("!track && !busy");await a.click('logTab');
   await a.wait("!!document.querySelector('.entry button')");await a.ev("document.querySelector('.entry button').click()");
   await a.wait("!!document.querySelector('.trace')");
   assert.ok(await a.ev("document.querySelector('.trail-review').textContent.includes('缺少可用的海拔資料')"));

@@ -10,7 +10,7 @@ function skiDistance(a,b){
   return 12742000*Math.asin(Math.sqrt(Math.min(1,v)));
 }
 
-function analyseTrail(raw){
+function analyseTrail(raw,pauses=[]){
   const points=raw.filter(p=>validTrailPoint(p)&&(!Number.isFinite(p.accuracy)||p.accuracy<=50))
     .map(p=>({...p,alt:Number.isFinite(p.altitude)&&p.altitude>=-500&&p.altitude<=9000&&
       (!Number.isFinite(p.altitudeAccuracy)||p.altitudeAccuracy<=25)?p.altitude:null}))
@@ -19,7 +19,7 @@ function analyseTrail(raw){
   for(let i=1;i<points.length;i++){
     const a=points[i-1],b=points[i],seconds=(b.t-a.t)/1000;
     const metres=skiDistance(a,b),speed=metres/seconds;
-    const gap=seconds>45||speed>55;
+    const gap=seconds>45||speed>55||pauses.some(([start,end])=>a.t<end&&b.t>=start);
     const noise=Math.min(10,Math.max(3,Math.min(a.accuracy??6,b.accuracy??6)));
     const reported=[a.speed,b.speed].filter(v=>Number.isFinite(v)&&v>=0&&v<=55);
     const moved=!gap&&(metres>=noise||reported.some(v=>v>=1.5));

@@ -43,6 +43,14 @@ test('two independent devices, permissions, map freshness, meeting changes and c
     assert.equal((await call('state',{code},b.key))[1].meet.replies[a.id],'會到');
     const [,newMeet]=await call('meet',{code,...pos,name:'山頂站',time:now+40000},a.key);assert.deepEqual(newMeet.meet.replies,{});
     assert.equal((await call('reply',{code,meetId:meeting.meet.id,reply:'會到'},a.key))[0],409);
+    assert.equal((await call('cancel-meet',{code,meetId:meeting.meet.id},b.key))[0],409);
+    assert.equal((await call('cancel-meet',{code,meetId:newMeet.meet.id},b.key))[0],403);
+    await call('reply',{code,meetId:newMeet.meet.id,reply:'會到'},b.key);
+    assert.equal((await call('cancel-meet',{code,meetId:newMeet.meet.id},a.key))[1].meet,null);
+    assert.equal((await call('state',{code},b.key))[1].meet,null);
+    assert.equal((await call('reply',{code,meetId:newMeet.meet.id,reply:'會到'},b.key))[0],409);
+    const [,guestMeet]=await call('meet',{code,...pos,name:'山麓站',time:now+30000},b.key);
+    assert.equal((await call('cancel-meet',{code,meetId:guestMeet.meet.id},b.key))[1].meet,null);
     await call('hide',{code,lease},a.key);assert.equal((await call('position',{code,lease,pos},a.key))[0],409);
     assert.equal((await call('state',{code},b.key))[1].members[0].pos,null);
     const [,next]=await call('share',{code},a.key);await call('hide',{code,lease},a.key);

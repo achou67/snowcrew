@@ -10,7 +10,7 @@ const routes = nozawaRoutes(pistes.nozawa);
 const corners = reliefCorners(terrain.nozawa);
 const reliefImage = require('./nozawa-relief.jpg');
 const mapStyle = { version: 8, sources: {}, layers: [
-  { id: 'snow', type: 'background', paint: { 'background-color': '#e4efea' } },
+  { id: 'snow', type: 'background', paint: { 'background-color': '#dfebef' } },
 ] };
 const bounds = [...corners[3], ...corners[1]];
 const padding = { top: 64, right: 14, bottom: 18, left: 14 };
@@ -89,14 +89,14 @@ export default function NozawaMap({ snapshot, onClose, onChooseMeet }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#eef5f1' },
+  screen: { flex: 1, backgroundColor: '#f3f7fb' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   titleBlock: { flex: 1 },
-  title: { color: '#153d3e', fontSize: 22, fontWeight: '800' },
-  subtitle: { color: '#385958', fontSize: 13 },
-  button: { minHeight: 44, justifyContent: 'center', borderRadius: 12, backgroundColor: '#164e4c', paddingHorizontal: 12 },
+  title: { color: '#102c45', fontSize: 22, fontWeight: '800' },
+  subtitle: { color: '#4c667d', fontSize: 13 },
+  button: { minHeight: 48, justifyContent: 'center', borderRadius: 17, backgroundColor: '#0057a9', paddingHorizontal: 12 },
   buttonText: { color: '#fff', fontWeight: '700' },
-  mapFrame: { flex: 1, backgroundColor: '#e4efea' },
+  mapFrame: { flex: 1, backgroundColor: '#dfebef' },
   map: { flex: 1 },
   controls: { position: 'absolute', top: 12, right: 12 },
   marker: { maxWidth: 140, borderRadius: 12, borderWidth: 2, borderColor: '#fff', backgroundColor: '#193e63', paddingHorizontal: 7, paddingVertical: 3 },

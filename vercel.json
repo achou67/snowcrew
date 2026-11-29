@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "regions": ["hnd1"],
   "rewrites": [
-    { "source": "/api/:op(create|join|state|share|hide|position|meet|reply|prune)", "destination": "/api/crew?op=:op" }
+    { "source": "/api/:op(create|join|state|share|hide|position|meet|cancel-meet|reply|prune)", "destination": "/api/crew?op=:op" }
   ],
   "crons": [
     { "path": "/api/prune", "schedule": "0 20 * * *" }

@@ -9,7 +9,7 @@ export function createRoomApi(store, now = Date.now) {
   const visitor = name => ({ id: token(6), key: token(), name, lease: null, pos: null });
   const view = room => ({
     title: room.title, expires: room.expires, resort: room.resort, meet: room.meet,
-    members: room.members.map(({ id, name, pos }) => ({ id, name, pos }))
+    members: room.members.map(({ id, name, pos, lease }) => ({ id, name, pos, sharing: Boolean(lease) }))
   });
   return async (path, auth, b) => {
     const t = now();
@@ -53,7 +53,13 @@ export function createRoomApi(store, now = Date.now) {
             break;
           case '/api/meet':
             if (!validPoint(b) || !label(b.name, 40) || !Number.isSafeInteger(b.time) || b.time < t - 60000 || b.time > room.expires) fail(400, '集合時間須在雪團結束前。');
-            room.meet = { id: token(6), lat:b.lat, lon:b.lon, time:b.time, name:b.name.trim(), replies:{} };
+            room.meet = { id: token(6), createdBy: me.id, lat:b.lat, lon:b.lon, time:b.time, name:b.name.trim(), replies:{} };
+            break;
+          case '/api/cancel-meet':
+            if (!room.meet) return view(room);
+            if (room.meet.id !== b.meetId) fail(409, '集合點已更新，請重新確認。');
+            if (room.meet.createdBy !== me.id && room.members[0].id !== me.id) fail(403, '只有發起人或團主可以撤銷集合點。');
+            room.meet = null;
             break;
           case '/api/reply':
             if (!room.meet || room.meet.id !== b.meetId || !['會到','先滑下一趟'].includes(b.reply)) fail(409, '集合點已更新，請重新確認。');

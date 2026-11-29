@@ -19,6 +19,15 @@ export function get(k){const row=database().getFirstSync('SELECT v FROM settings
 export function put(k,v){database().runSync('INSERT OR REPLACE INTO settings VALUES(?,?)',k,JSON.stringify(v??null))}
 export function points(id){return database().getAllSync(`SELECT p.t,p.lat,p.lon,m.altitude,m.altitudeAccuracy,m.accuracy,m.speed
   FROM points p LEFT JOIN point_metrics m ON p.track=m.track AND p.t=m.t WHERE p.track=? ORDER BY p.t`,id)}
+export function deleteTrail(id) {
+  const db=database();
+  db.withTransactionSync(()=>{
+    if(get('track')?.id===id)throw Error('請先結束這段滑行紀錄。');
+    db.runSync('DELETE FROM point_metrics WHERE track=?',id);
+    db.runSync('DELETE FROM points WHERE track=?',id);
+    put('logs',(get('logs')||[]).filter(log=>log.id!==id));
+  });
+}
 export async function api(op,body,key){
   if(!/^https:\/\//.test(base))throw Error('請設定 HTTPS 雪團服務網址並重新建置 App。');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9500);
@@ -68,12 +77,13 @@ export function configure({track,sharing,session,expires}){
     // Newer preferences may arrive while permission dialogs or OS operations run.
     if(!sameMember(current()?.session,session))return;
     try{
-      if(await Location.hasStartedLocationUpdatesAsync(task))return;
+      if(await Location.hasStartedLocationUpdatesAsync(task))return true;
       if((await Location.requestForegroundPermissionsAsync()).status!=='granted')throw Error('請允許雪伴使用精確位置。');
       if((await Location.requestBackgroundPermissionsAsync()).status!=='granted')throw Error('鎖屏記錄需要背景定位權限，請在手機設定中允許。');
       const beforeStart=current();
       if(!sameMember(beforeStart?.session,session) || Date.now()>=beforeStart.expires)return;
       await Location.startLocationUpdatesAsync(task,{accuracy:Location.Accuracy.High,distanceInterval:5,timeInterval:5000,pausesUpdatesAutomatically:false,showsBackgroundLocationIndicator:true,foregroundService:{notificationTitle:'雪伴正在使用定位',notificationBody:'滑行紀錄或雪團位置分享已啟用。'}});
+      return true;
     }catch(e){
       const c=current();
       if(sameMember(c?.session,session)&&c.track?.id===track?.id&&c.sharing===sharing)put('capture',null);
@@ -106,7 +116,7 @@ TaskManager.defineTask(task,async ({data,error})=>{
           || (accuracy!=null&&(!Number.isFinite(accuracy)||accuracy<0||accuracy>150))
           || !Number.isSafeInteger(t)||t<=0||t<config.started||t>=config.expires||t>now+30000)continue;
         const pos={t,lat,lon};
-        if(activeTrack&&t>=activeTrack.start){
+        if(activeTrack&&!activeTrack.pausedAt&&t>=(activeTrack.resumedAt||activeTrack.start)){
           db.runSync('INSERT OR IGNORE INTO points VALUES(?,?,?,?)',activeTrack.id,t,lat,lon);
           db.runSync('INSERT OR IGNORE INTO point_metrics VALUES(?,?,?,?,?,?)',activeTrack.id,t,
             ...[altitude,altitudeAccuracy,accuracy,speed].map(v=>Number.isFinite(v)?v:null));

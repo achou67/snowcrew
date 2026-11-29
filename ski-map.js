@@ -57,7 +57,7 @@ function nearestSkiStation(p,data){
 function skiDetail(title,detail,station){
   selectedStation=station||null;
   $('skiDetail').replaceChildren(node('b',title),node('span',detail));
-  if(station?.length===5){const b=node('button','約在此站','alt');b.onclick=()=>{choose(point(station[3],station[4]));$('meetName').value=station[0]};$('skiDetail').append(b)}
+  if(station?.length===5){const b=node('button','約在此站','alt');b.onclick=()=>choose(point(station[3],station[4]),station[0]);$('skiDetail').append(b)}
 }
 function diagramLabel(g,x,y,name,cls){return svgNode('text',{x,y,'text-anchor':'middle',class:cls},g,name)}
 function drawDiagram(data){

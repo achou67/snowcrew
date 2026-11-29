@@ -20,7 +20,7 @@ const fmt=t=>new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-di
 const localTime=t=>{const d=new Date(t);return [d.getHours(),d.getMinutes()].map(x=>String(x).padStart(2,'0')).join(':')};
 const parseTime=s=>{const [h,m]=s.split(':').map(Number),d=new Date();d.setHours(h,m,0,0);return d.getTime()};
 let session=null,state=null,sample=false,joining=false,picking=false,chosen=null,sharing=null,track=null,latest=null,watch=null,logs=[],busy=false,tab='map',mapMoved=false,base='',messageTimer,lastSync=0,offline=false;
-let demoLogs=[],undoHide=null;
+let demoLogs=[],undoHide=null,backgroundActive=false,locationIssue='',dismissedSampleLog=false;
 const demoPath=[[36.9222,138.4558],[36.9209,138.4538],[36.9196,138.4528],[36.9181,138.4508]];
 function toast(s){$('msg').textContent=s;show('msg',true);clearTimeout(messageTimer);messageTimer=setTimeout(()=>show('msg',false),4500)}
 function action(id,fn){$(id).onclick=async e=>{e.preventDefault();if(busy)return;busy=true;try{await fn()}catch(e){toast(e.message)}finally{busy=false}}}
@@ -31,21 +31,21 @@ async function request(op,data={},s=session){
   let r;try{r=await fetch(base+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(s?.key||'')},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})}catch{throw Error('暫時連不上雪團服務。')}
   const j=await r.json();if(!r.ok)throw Error(j.error);return j;
 }
-function selectForm(join){joining=join;show('createFields',!join);show('joinFields',join);$('joinTab').className=join?'on':'';$('createTab').className=join?'':'on';$('submitRoom').textContent=join?'加入雪團':'建立雪團';show('openApp',join&&!native&&!!base)}
+function selectForm(join){joining=join;show('createFields',!join);show('joinFields',join);show('joinOptions',join);$('joinTab').setAttribute('aria-pressed',join);$('createTab').setAttribute('aria-pressed',!join);$('joinTab').className=join?'on':'';$('createTab').className=join?'':'on';$('submitRoom').textContent=join?'加入雪團':'建立雪團';show('openApp',join&&!native&&!!base)}
 function codeFrom(v){const m=v.trim().match(/(?:[#?]join=|snowcrew:\/\/join\/|^)([a-f0-9]{16})(?:$|[&#])/i);if(!m)throw Error('請確認邀請連結或 16 碼邀請碼。');return m[1].toLowerCase()}
 function acceptInvite(v){if(!v)return;try{const code=codeFrom(v);if(session){if(session.code!==code)toast('請先結束目前雪團，再加入新的邀請。');return}selectForm(true);$('invite').value=code}catch{}}
 window.acceptInvite=acceptInvite;
 window.addEventListener('hashchange',()=>acceptInvite(location.hash));
 function displayGroup(){
   show('lobby',false);show('group',true);show('mapScreen',true);show('logs',false);
-  tab='map';$('mapTab').className='on';$('logTab').className='';$('teamLabel').textContent=state.title;$('resortLabel').textContent=state.resort+'  ·  '+fmt(state.expires)+' 結束';
+  tab='map';$('mapTab').className='on';$('logTab').className='';$('mapTab').setAttribute('aria-pressed','true');$('logTab').setAttribute('aria-pressed','false');$('teamLabel').textContent=state.title;$('resortLabel').textContent=state.resort+'  ·  '+fmt(state.expires)+' 結束';
   $('mode').textContent=sample?'示範模式':native?'手機 App':'網頁前景模式';show('shareInvite',!sample);
   draw();
 }
 function point(lat,lon,t=Date.now()){return {lat,lon,t}}
 function sampleRoom(resort="野澤溫泉"){
   resetSkiView();
-  sample=true;latest=point(...demoPath[3]);session={id:'me',code:'demo'};
+  sample=true;dismissedSampleLog=false;locationIssue='';backgroundActive=false;latest=point(...demoPath[3]);session={id:'me',code:'demo'};
   state={title:resort.slice(0,2)+'週末團',resort,expires:Date.now()+4*3600000,meet:null,members:[
     {id:'me',name:'我',pos:null},{id:'a',name:'小岳',pos:point(36.9213,138.4536,Date.now()-18000)},
     {id:'b',name:'阿晴',pos:point(36.9167,138.4478,Date.now()-430000)}]};
@@ -58,15 +58,35 @@ async function roomSubmit(e){e.preventDefault();if(busy)return;busy=true;
   try{await flushHide();const name=$('nick').value.trim();
     const body=joining?{name,code:codeFrom($('invite').value)}:{name,resort:$('resort').value,title:$('titleInput').value.trim(),expires:parseTime($('endTime').value)};
     if(!joining&&!(body.expires>Date.now()))throw Error('請選今天稍晚的結束時間。');
+    const autoShare=joining&&$('joinShare').checked, autoRecord=joining&&$('joinRecord').checked;
     const r=await request(joining?'join':'create',body);session={code:r.code,id:r.id,key:r.key};state=publicView(r);lastSync=Date.now();offline=false;
     await put('session',session);await put('snapshot',state);resetSkiView();mapMoved=false;displayGroup();fit();
+    if(autoShare||autoRecord)await activateJoinPreferences(autoShare,autoRecord);
   }catch(e){toast(e.message)}finally{busy=false}}
+async function activateJoinPreferences(autoShare,autoRecord){
+  const errors=[];
+  if(autoShare){
+    try{await enableSharing()}catch(e){errors.push(e.message)}
+  }
+  if(autoRecord){
+    track=newTrack();
+    await put('track',track);
+  }
+  try{await configure()}catch(e){
+    if(track){track=null;await put('track',null)}
+    if(sharing)await toggleSharing();
+    locationIssue=e.message;errors.push(e.message);
+  }
+  draw();
+  if(errors.length)toast(errors.join(' · '));
+}
 const publicView=r=>({title:r.title,resort:r.resort,expires:r.expires,members:r.members,meet:r.meet});
 async function refresh(){
   if(!session||sample)return;
   const current=session, previous=state;
   try{await flushHide();await uploadLatest();const r=await request('state',{},current);if(current!==session||state!==previous)return;
     state=publicView(r);offline=false;lastSync=Date.now();await put('snapshot',state);
+    if(state.meet&&state.meet.id!==previous?.meet?.id&&state.meet.createdBy!==session.id)toast('新集合點 · '+state.meet.name+' · '+fmt(state.meet.time));
   }catch(e){if(current!==session)return;offline=true;}
   if(session===current&&tab==='map')draw();
 }
@@ -76,17 +96,21 @@ async function flushHide(){
   if(undoHide===h){undoHide=null;await put('pendingHide',null)}
 }
 async function configure(){
+  try{await configureCapture();locationIssue=''}catch(e){backgroundActive=false;throw e}
+}
+const recording=()=>Boolean(track&&!track.pausedAt);
+async function configureCapture(){
   if(sample)return;
-  if(native){await rpc('configure',{sharing,track,session,expires:state?.expires});return}
-  if(!sharing&&!track){if(watch!==null)navigator.geolocation?.clearWatch(watch);watch=null;return}
+  if(native){backgroundActive=Boolean(await rpc('configure',{sharing,track:recording()?track:null,session,expires:state?.expires}));return}
+  if(!sharing&&!recording()){if(watch!==null)navigator.geolocation?.clearWatch(watch);watch=null;return}
   if(watch!==null)return;
   if(!navigator.geolocation||!window.isSecureContext)throw Error('手機定位需要 HTTPS 網址和定位權限。');
   const owner=session;
   const fix=await new Promise((yes,no)=>navigator.geolocation.getCurrentPosition(yes,no,{enableHighAccuracy:true,maximumAge:0,timeout:18000}));
-  if(owner!==session||(!track&&!sharing)||Date.now()>=state.expires)return;
+  if(owner!==session||(!recording()&&!sharing)||Date.now()>=state.expires)return;
   await browserFix(fix,owner);
-  if(watch===null&&owner===session&&(track||sharing))
-    watch=navigator.geolocation.watchPosition(p=>browserFix(p,owner).catch(e=>toast(e.message)),e=>toast('定位暫停：'+e.message),{enableHighAccuracy:true,maximumAge:3000,timeout:25000});
+  if(watch===null&&owner===session&&(recording()||sharing))
+    watch=navigator.geolocation.watchPosition(p=>browserFix(p,owner).catch(e=>toast(e.message)),e=>{locationIssue=e.message;draw();toast('定位暫停：'+e.message)},{enableHighAccuracy:true,maximumAge:3000,timeout:25000});
 }
 let lastUpload=0,queuedPosition=null,uploading=null,sharedSince=0;
 async function uploadLatest(){
@@ -103,13 +127,13 @@ async function uploadLatest(){
   finally{if(uploading===q)uploading=null}
 }
 async function browserFix(fix,owner=session){
-  if(!session||session!==owner||sample||(!track&&!sharing)||Date.now()>=state.expires)return;
+  if(!session||session!==owner||sample||(!recording()&&!sharing)||Date.now()>=state.expires)return;
   const p=point(fix.coords.latitude,fix.coords.longitude,Math.round(fix.timestamp));
   if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||!Number.isSafeInteger(p.t)||fix.coords.accuracy>150||p.t>state.expires||p.t<(latest?.t||0))return;
-  latest=p;
+  latest=p;locationIssue='';
   if(sharing&&p.t>=sharedSince)queuedPosition={session,lease:sharing,pos:p};
   const send=uploadLatest();
-  if(track&&p.t>=track.start&&rawStore.get('track')?.id===track.id){
+  if(recording()&&p.t>=(track.resumedAt||track.start)&&rawStore.get('track')?.id===track.id&&!rawStore.get('track')?.pausedAt){
     try{
       const {altitude,altitudeAccuracy,accuracy,speed}=fix.coords;
       await appendTrailPoint(track.id,{...p,altitude,altitudeAccuracy,accuracy,speed});
@@ -124,20 +148,38 @@ async function toggleSharing(){
     state.members.find(m=>m.id===session.id).pos=null;
   }else{
     if(sample){sharing='demo';state.members[0].pos=latest}
-    else{await flushHide();sharedSince=Date.now();const r=await request('share');sharing=r.lease;lastUpload=0;queuedPosition=null;await put('sharing',sharing);
-      try{await configure()}catch(e){await toggleSharing();throw e}}
+    else{await enableSharing();
+      try{await configure()}catch(e){await toggleSharing();locationIssue=e.message;draw();throw e}}
   }draw()
 }
+async function enableSharing(){
+  await flushHide();sharedSince=Date.now();
+  const r=await request('share');sharing=r.lease;lastUpload=0;queuedPosition=null;await put('sharing',sharing);
+}
+const newTrack=()=>({id:String(Date.now()),start:Date.now(),title:state.title,resort:state.resort});
+const activeSeconds=(t,end=Date.now())=>Math.max(0,Math.floor(((t.pausedAt||end)-t.start-(t.pausedMs||0))/1000));
 async function stopTrack(){
   if(!track)return;
-  const done={...track,end:Math.min(Date.now(),state.expires)};
+  const end=Math.min(Date.now(),state.expires),done={...track,end,activeSeconds:activeSeconds(track,end)};
   if(sample){const points=sampleSkiTrack(done.start,state.resort);demoLogs.unshift({...done,end:points.at(-1).t,points});track=null}
   else{const list=(await get('logs'))||[];await put('logs',[done,...list.filter(x=>x.id!==done.id)]);track=null;await put('track',null);await configure()}
 }
 async function toggleTrack(){
-  if(track)await stopTrack();else{track={id:String(Date.now()),start:Date.now(),title:state.title,resort:state.resort};
-    if(!sample){await put('track',track);try{await configure()}catch(e){track=null;await put('track',null);await configure();throw e}}}
+  if(track)await stopTrack();else{track=newTrack();
+    if(!sample){await put('track',track);try{await configure()}catch(e){track=null;await put('track',null);await configure();locationIssue=e.message;draw();throw e}}}
   draw();
+}
+async function pauseTrack(){
+  if(!track)return;
+  const previous=track,now=Date.now();
+  track=track.pausedAt
+    ?{...track,pausedAt:null,pausedMs:(track.pausedMs||0)+now-track.pausedAt,resumedAt:now,pauses:[...(track.pauses||[]),[track.pausedAt,now]]}
+    :{...track,pausedAt:now};
+  if(!sample){
+    await put('track',track);
+    try{await configure()}catch(e){track=previous;await put('track',track);await configure();throw e}
+  }
+  draw();void updateRecording();
 }
 async function finish(expired=false){
   if(!expired&&!confirm('結束今天的雪團？滑行軌跡會保存在這支手機。'))return;
@@ -243,32 +285,107 @@ function renderMap(){
   else{attribution.textContent=local?'© OpenStreetMap · OpenSkiMap · ODbL':'© OpenStreetMap contributors · ODbL';if(relief)attribution.textContent+=' · 地形：國土地理院'}
   show('attrib',roadMap||!!ways?.length||!!relief);
   const pins=$('pins'),focus=pins.contains(document.activeElement)?document.activeElement.dataset.mapFocus:null;pins.replaceChildren();
-  function add(p,name,cls,info,key){const v=project(p),b=node('button',name,'pin '+cls);b.style.left=(v.x-x0)+'px';b.style.top=(v.y-y0)+'px';b.onclick=()=>{if(picking)choose(p);else toast(info)};b.dataset.mapFocus=key;pins.append(b);if(key===focus)b.focus({preventScroll:true})}
-  for(const m of state.members){const self=m.id===session.id,p=self?(latest||m.pos):m.pos;if(p)add(p,self?'我':m.name,Date.now()-p.t>120000?'stale':self?'self':'',m.name+' · '+age(p.t),m.id)}
+  function add(p,name,cls,info,key){const v=project(p),b=node('button',name,'pin '+cls);b.style.left=(v.x-x0)+'px';b.style.top=(v.y-y0)+'px';b.onclick=()=>{if(picking)choose(p);else if(cls==='meet')$('meetingList').showModal();else toast(info)};b.setAttribute('aria-label',name+' · '+info);b.dataset.mapFocus=key;pins.append(b);if(key===focus)b.focus({preventScroll:true})}
+  for(const m of state.members){const self=m.id===session.id,p=self?(latest||m.pos):m.pos;if(p)add(p,self?'我':m.name,offline||Date.now()-p.t>120000?'stale':Date.now()-p.t>30000?'delayed':self?'self':'',m.name+' · '+age(p.t),m.id)}
   if(state.meet)add(state.meet,'⚑ '+state.meet.name,'meet','集合時間 '+fmt(state.meet.time),'meet-'+state.meet.id);
+}
+function peerStatus(member,pos){
+  if(member.id===session.id&&!sharing)return {kind:'off',label:'已停止分享'};
+  if(!pos)return {kind:'off',label:member.sharing===false?'已停止分享':member.sharing===true?'等待 GPS':'尚未分享位置'};
+  const elapsed=Date.now()-pos.t;
+  if(offline||elapsed>120000)return {kind:'off',label:'離線／最後位置 · '+age(pos.t)};
+  if(elapsed>30000)return {kind:'delayed',label:'定位延遲 · '+age(pos.t)};
+  return {kind:'live',label:'即時定位 · '+age(pos.t)};
 }
 function draw(){
   if(!state||tab!=='map')return;
   show('network',offline);$('network').textContent='連線中斷 · 顯示上次取得的隊友位置';
-  $('status').textContent=sample?'示範團使用模擬位置':(lastSync?'隊伍更新 '+fmt(lastSync)+' · ':'')+(native?'背景定位需授權':'網頁使用時請保持畫面開啟');
+  $('status').textContent=sample?'示範團使用模擬位置':(lastSync?'隊伍更新 '+fmt(lastSync)+' · ':'')+(native?(backgroundActive?'背景定位已登記 · 鎖屏更新以系統回報為準':'背景定位未啟動'):'網頁前景定位 · 請保持畫面開啟');
   $('toggleShare').textContent=sharing?'停止分享位置':'分享我的位置';
   $('shareDesc').textContent=sharing?(state.members.find(m=>m.id===session.id)?.pos?'隊友可以看到你最後傳出的位置。':'等待新的 GPS 定位，取得後會分享給隊友。'):'位置只留在自己的裝置。';
-  $('record').textContent=track?'儲存這段紀錄':'開始滑行紀錄';$('recDesc').textContent=track?'記錄中 · '+fmt(track.start)+' 開始':'私人的 GPS 軌跡與記錄時長。';
+  $('record').textContent=track?(track.pausedAt?'記錄已暫停':'記錄中'):'開始記錄';
+  $('recDesc').textContent=track?(track.pausedAt?'記錄已暫停':'記錄中 · '+fmt(track.start)+' 開始'):'尚未開始 · 軌跡儲存在此裝置';
+  document.body.classList.toggle('map-picking',picking);
+  $('mapMeet').setAttribute('aria-pressed',picking);
+  $('mapMeet').setAttribute('aria-label',picking?'取消選點':state.meet?'查看集合點與回覆':'設定集合點');
   $('pick').textContent=picking?'取消選點':'選擇位置';
   const focus=document.activeElement?.dataset.groupFocus;
   const list=$('people');list.replaceChildren();
+  $('dockStatus').textContent=offline?'離線 · 顯示最後位置':((sample?'示範團 · ':'')+state.members.length+' 人 · '+(sharing?'分享中':'分享關閉')+(track?' · '+(track.pausedAt?'記錄暫停':'記錄中'):''));
   for(const m of state.members){const row=node('div','','person'),p=m.id===session.id&&latest?latest:m.pos;
-    row.append(node('i','',!p||Date.now()-p.t>120000?'dot off':'dot'));const col=node('div','');col.append(node('b',m.name+(m.id===session.id?'（我）':'')),document.createElement('br'),node('small',p?age(p.t)+(latest&&m.id!==session.id?' · 直線 '+distance(latest,p):''):'尚未分享位置'));row.append(col);
+    const status=peerStatus(m,p),dot=node('span',Array.from(m.name)[0],'dot '+status.kind);
+    dot.setAttribute('aria-hidden','true');row.append(dot);
+    const col=node('div','');
+    col.append(node('b',m.name+(m.id===session.id?'（我）':'')),node('div',status.label+(p&&latest&&m.id!==session.id?' · 直線 '+distance(latest,p):'') ,'hint'));
+    row.append(col);
     if(p){const area=skiResorts[state.resort],near=area&&nearestSkiStation(p,area);if(near)col.append(document.createElement('br'),node('small',near[0]+'附近'));
-    const b=node('button','定位','alt');b.dataset.groupFocus=m.id;b.onclick=()=>{if(area){const [s,w,n,e]=area.bounds;if(p.lat<s||p.lat>n||p.lon<w||p.lon>e){toast('這位隊友的最後位置在雪場範圍外。');return}}skiView='gps';center=p;zoom=16;mapMoved=true;renderMap()};row.append(b)}list.append(row)}
+      const b=node('button','定位','alt');b.dataset.groupFocus=m.id;
+      b.onclick=()=>{
+        if(area){
+          const [s,w,n,e]=area.bounds;
+          if(p.lat<s||p.lat>n||p.lon<w||p.lon>e){toast('這位隊友的最後位置在雪場範圍外。');return}
+        }
+        $('crewDialog').close();
+        if(tab!=='map')displayGroup();
+        skiView='gps';center=p;zoom=16;mapMoved=true;
+        renderMap();
+        const pin=$('pins').querySelector('[data-map-focus="'+CSS.escape(m.id)+'"]');
+        pin?.focus({preventScroll:true});
+        $('map').scrollIntoView({block:'center'});
+      };
+      row.append(b);
+    }
+    list.append(row);
+  }
   const meet=$('meeting');meet.replaceChildren();const m=state.meet;
   if(!m)meet.append(node('small','還沒有集合點。可以約在同一個纜車站，再一起出發。'));
   else{meet.append(node('b',m.name+' · '+fmt(m.time)),node('p',state.members.filter(x=>m.replies[x.id]).map(x=>x.name+'：'+m.replies[x.id]).join(' / ')||'等待隊友回覆','hint'));
-    const row=node('div','','row');for(const reply of ['會到','先滑下一趟']){const b=node('button',reply,m.replies[session.id]===reply?'':'alt');b.dataset.groupFocus=m.id+reply;b.onclick=async()=>{try{if(sample)m.replies.me=reply;else state=publicView(await request('reply',{meetId:m.id,reply}));draw()}catch(e){toast(e.message)}};row.append(b)}meet.append(row)}
+    const row=node('div','','row');
+    for(const reply of ['會到','先滑下一趟']){
+      const b=node('button',reply,m.replies[session.id]===reply?'':'alt');b.dataset.groupFocus=m.id+reply;
+      b.onclick=async()=>{
+        if(busy)return;
+        busy=true;
+        try{if(sample)m.replies.me=reply;else state=publicView(await request('reply',{meetId:m.id,reply}));draw()}
+        catch(e){toast(e.message)}finally{busy=false}
+      };
+      row.append(b);
+    }
+    if(m.createdBy===session.id||state.members[0]?.id===session.id){
+      const cancel=node('button','撤銷集合點','soft');
+      cancel.dataset.groupFocus=m.id+'cancel';
+      cancel.onclick=()=>cancelMeeting(m.id);
+      row.append(cancel);
+    }
+    meet.append(row);
+  }
   if(focus)document.querySelector('[data-group-focus="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});
   renderMap()
 }
-function choose(p){picking=false;chosen=p;$('meetTime').value=localTime(Date.now()+15*60000);$('meetName').value='';$('meetDialog').showModal();draw()}
+async function cancelMeeting(meetId){
+  if(busy||state.meet?.id!==meetId||!confirm('撤銷集合點？隊友將看不到原本的集合位置與回覆。'))return;
+  busy=true;
+  try{
+    if(sample)state.meet=null;
+    else{
+      state=publicView(await request('cancel-meet',{meetId}));
+      await put('snapshot',state);
+    }
+    draw();
+    $('pick').focus({preventScroll:true});
+    toast('已撤銷集合點。');
+  }catch(e){toast(e.message)}finally{busy=false}
+}
+function choose(p,stationName){
+  const area=skiResorts[state.resort];
+  const nearby=area&&nearestSkiStation(p,area);
+  picking=false;
+  chosen=p;
+  $('meetTime').value=localTime(Date.now()+15*60000);
+  $('meetName').value=stationName||(nearby?nearby[0]+'附近':'地圖集合點');
+  $('meetDialog').showModal();
+  draw();
+}
 const map=$('map'), fingers=new Map();
 let drag=null,pinch=null,longTimer;
 map.addEventListener('keydown',e=>{
@@ -313,38 +430,110 @@ map.onpointerup=endPointer;map.onpointercancel=endPointer;
 map.addEventListener('wheel',e=>{if(!e.deltaY)return;e.preventDefault();const p=cursor(e);anchorAt(under(p),p,zoom-Math.sign(e.deltaY))},{passive:false});
 $('meetForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{const body={...chosen,name:$('meetName').value.trim(),time:parseTime($('meetTime').value)};
   if(!body.name||body.time<Date.now()-60000||body.time>state.expires)throw Error('請選擇雪團結束前的集合時間。');
-  if(sample)state.meet={...body,id:'m',replies:{}};else state=publicView(await request('meet',body));$('meetDialog').close();draw()}catch(e){toast(e.message)}finally{busy=false}};
+  if(sample)state.meet={...body,id:'m',createdBy:session.id,replies:{}};else state=publicView(await request('meet',body));$('meetDialog').close();draw()}catch(e){toast(e.message)}finally{busy=false}};
 async function showLogs(){
-  tab='logs';show('lobby',false);show('mapScreen',false);show('logs',true);$('mapTab').className='';$('logTab').className='on';
+  tab='logs';show('lobby',false);show('mapScreen',false);show('logs',true);$('mapTab').className='';$('logTab').className='on';$('mapTab').setAttribute('aria-pressed','false');$('logTab').setAttribute('aria-pressed','true');
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
   logs=sample?demoLogs.filter(l=>l.resort===state.resort):(await get('logs'))||[];
-  if(sample&&!logs.length){
+  if(sample&&!logs.length&&!dismissedSampleLog){
     const start=Date.now()-3600000,points=sampleSkiTrack(start,state.resort);
     logs=[{id:'sample',title:'示範滑行',resort:state.resort,start,end:points.at(-1).t,points}];
   }
   const el=$('entries');el.replaceChildren();
+  if(track){const live=node('button','查看進行中的滑行','soft');live.onclick=()=>openRecording();el.append(live)}
   if(!logs.length)el.append(node('p','還沒有已儲存的滑行紀錄。開始記錄後，在收工時儲存就會出現在這裡。','hint'));
-  for(const l of logs){const row=node('div','','entry');row.append(node('b',l.resort+' · '+l.title),node('p',new Date(l.start).toLocaleDateString()+' · '+fmt(l.start)+'–'+fmt(l.end)+' · '+Math.max(0,Math.round((l.end-l.start)/60000))+' 分鐘','hint'));
+  for(const l of logs){const row=node('div','','entry');row.append(node('b',l.resort+' · '+l.title),node('p',new Date(l.start).toLocaleDateString()+' · '+fmt(l.start)+'–'+fmt(l.end)+' · '+Math.max(0,Math.round((l.activeSeconds??(l.end-l.start)/1000)/60))+' 分鐘','hint'));
     const b=node('button','分析回顧','alt');
     b.onclick=async()=>{
       b.disabled=true;
-      try{const pts=l.points||(native?await rpc('points',{id:l.id}):await readTrailPoints(l.id));drawTrailReview(row,l,pts);b.remove()}
+      try{const pts=l.points||await getTrackPoints(l.id);drawTrailReview(row,l,pts);b.remove()}
       catch(e){toast(e.message);b.disabled=false}
     };
-    row.append(b);el.append(row);
+    const del=node('button','刪除日誌','soft');
+    del.onclick=async()=>{
+      if(busy||!confirm('刪除這筆滑行日誌與軌跡？'))return;
+      busy=true;
+      try{
+        if(sample){demoLogs=demoLogs.filter(log=>log.id!==l.id);if(l.id==='sample')dismissedSampleLog=true}
+        else if(native)await rpc('deleteTrail',{id:l.id});
+        else await removeBrowserLog(l.id);
+        await showLogs();
+      }catch(e){toast(e.message)}finally{busy=false}
+    };
+    const actions=node('div','','row');actions.append(b,del);row.append(actions);el.append(row);
   }
 }
 action('back',()=>{if(session)displayGroup();else{tab='lobby';show('logs',false);show('lobby',true)}});action('demo',()=>sampleRoom());
-action('record',toggleTrack);action('toggleShare',toggleSharing);action('finish',()=>finish());action('localLogs',showLogs);
+action('record',async()=>{if(!track)await toggleTrack();openRecording()});action('toggleShare',toggleSharing);action('finish',()=>finish());action('localLogs',showLogs);
 action('mapTab',displayGroup);action('logTab',showLogs);action('createTab',()=>selectForm(false));action('joinTab',()=>selectForm(true));
 action('fit',()=>{mapMoved=true;fit()});for(const [id,step] of [['plus',1],['minus',-1]])action(id,()=>{zoom=Math.max(skiResorts[state.resort]?12:2,Math.min(19,zoom+step));mapMoved=true;renderMap()});
-action('pick',()=>{if(skiView!=='gps')setSkiView('gps');picking=!picking;draw();if(picking){map.focus({preventScroll:true});toast('點選集合位置，或用方向鍵移動、Enter 選擇中心。')}});action('cancelMeet',()=>$('meetDialog').close());
-action('shareInvite',()=>{$('inviteText').value=base+'/#join='+session.code;$('inviteDialog').showModal()});action('closeInvite',()=>$('inviteDialog').close());
+action('pick',startPicking);
+function startPicking(){if($('meetingList').open)$('meetingList').close();if(skiView!=='gps')setSkiView('gps');picking=!picking;draw();if(picking){map.focus({preventScroll:true});toast('點選集合位置，或用方向鍵移動、Enter 選擇中心。')}}
+action('cancelMeet',()=>$('meetDialog').close());
+action('shareInvite',()=>{$('crewDialog').close();$('inviteText').value=base+'/#join='+session.code;$('inviteDialog').showModal()});action('closeInvite',()=>$('inviteDialog').close());
 action('copy',async()=>{const txt=$('inviteText').value;if(native)await rpc('invite',{text:txt});else if(navigator.share)await navigator.share({title:'加入我的雪團',text:'加入我的雪團',url:txt});else if(navigator.clipboard)await navigator.clipboard.writeText(txt);else{$('inviteText').select();document.execCommand('copy')}});
 $('roomForm').onsubmit=roomSubmit;
 const openApp=node('button','用已安裝的雪伴 App 加入','soft');
 openApp.id='openApp';openApp.hidden=true;
 openApp.onclick=()=>{try{location.href='snowcrew://join/'+codeFrom($('invite').value)}catch(e){toast(e.message)}};
 $('roomForm').after(openApp);
+const dialogActions=[
+  ['crewDialog',['crewTab','crewDock'],'closeCrew'],['settingsDialog',['crewSettings'],'closeSettings'],
+  ['meetingList',[],'closeMeetingList'],['resortDialog',[],'closeResort'],['recordDialog',[],'closeRecording']
+];
+for(const [id,triggers,close] of dialogActions){
+  for(const trigger of triggers)action(trigger,()=>$(id).showModal());
+  action(close,()=>$(id).close());
+}
+action('mapMeet',()=>state.meet&&!picking?$('meetingList').showModal():startPicking());
+action('myLocation',()=>{
+  if(!latest){toast('尚未取得位置，可在設定啟用位置分享或開始記錄。');return}
+  center=latest;zoom=16;mapMoved=true;renderMap();
+});
+const resortAliases=['nozawa onsen nagano','zao onsen yamagata','gps'];
+function showResorts(){
+  const query=$('resortSearch').value.trim().toLowerCase(),results=$('resortChoices');results.replaceChildren();
+  for(const [i,option] of Array.from($('resort').options).entries()){
+    if(query&&!(option.text+' '+resortAliases[i]).toLowerCase().includes(query))continue;
+    const b=node('button',option.text,'soft wide resort-result');
+    b.onclick=()=>{$('resort').value=option.value;$('chooseResort').textContent=option.text;$('resortDialog').close()};
+    results.append(b);
+  }
+  show('noResort',!results.children.length);
+}
+$('resortSearch').addEventListener('input',showResorts);
+action('chooseResort',()=>{$('resortSearch').value='';showResorts();$('resortDialog').showModal();$('resortSearch').focus()});
+const getTrackPoints=id=>native?rpc('points',{id}):readTrailPoints(id);
+let readingRecording=false;
+async function updateRecording(){
+  if(!$('recordDialog').open)return;
+  const seconds=track?activeSeconds(track):0;
+  $('recordClock').textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+  $('captureStatus').textContent=[track?(track.pausedAt?'已暫停':'記錄中'):'尚未開始',
+    sample?'示範模式':locationIssue?'定位暫停':latest?'已取得 GPS':'等待 GPS',
+    sharing?'分享中':'分享關閉',native?(backgroundActive?'背景定位已登記':'背景定位未啟動'):'網頁前景'].join(' · ');
+  $('pauseRecord').disabled=$('saveRecord').disabled=!track;
+  $('pauseRecord').textContent=track?.pausedAt?'繼續記錄':'暫停';
+  if(readingRecording)return;
+  readingRecording=true;
+  const active=track;
+  try{
+    const points=active&&!sample?await getTrackPoints(active.id):[];
+    if(active!==track||!$('recordDialog').open)return;
+    const analysis=points.length?analyseTrail(points,active.pauses):null,last=points.at(-1);
+    const fields=[['距離',analysis?(analysis.distance/1000).toFixed(2)+' km':'—'],['目前速度',Number.isFinite(last?.speed)?(last.speed*3.6).toFixed(1)+' km/h':'—'],['海拔',Number.isFinite(last?.altitude)?Math.round(last.altitude)+' m':'—']];
+    $('recordStats').replaceChildren(...fields.map(([label,value])=>{
+      const field=node('div','');field.append(node('dt',label),node('dd',value));return field;
+    }));
+  }catch{}finally{readingRecording=false}
+}
+function openRecording(){if($('settingsDialog').open)$('settingsDialog').close();$('recordDialog').showModal();void updateRecording()}
+action('showRecording',openRecording);
+action('pauseRecord',pauseTrack);
+action('saveRecord',()=>{$('recordDialog').close();$('stopDialog').showModal()});
+action('cancelSave',()=>{$('stopDialog').close();openRecording()});
+action('confirmSave',async()=>{await stopTrack();$('stopDialog').close();draw();if(tab==='logs')await showLogs();toast('已儲存到滑行日誌。')});
+setInterval(()=>{if($('recordDialog').open&&!document.hidden)void updateRecording()},6000);
 window.addEventListener('resize',()=>{if(tab==='map')renderMap()});
 async function init(){
   initSkiPanel();resetSkiView();
@@ -352,7 +541,7 @@ async function init(){
   $('endTime').value=localTime(Math.min(Date.now()+6*3600000,new Date().setHours(23,59,0,0)));
   $('lobbyHint').textContent=base?'雪團到期後自動停止位置分享。':'直接體驗示範團。真實連線需從雪伴伺服器開啟。';
   session=await get('session');state=await get('snapshot');sharing=await get('sharing');if(sharing)sharedSince=Date.now();track=await get('track');undoHide=await get('pendingHide');
-  if(session&&state){displayGroup();fit();if(state.expires<=Date.now())await finish(true);else{try{await configure()}catch(e){toast(e.message)}await refresh()}}
+  if(session&&state){displayGroup();fit();if(state.expires<=Date.now())await finish(true);else{try{await configure()}catch(e){locationIssue=e.message;toast(e.message)}await refresh()}}
   else{session=null;tab='lobby';const code=new URLSearchParams(location.search).get('demo');const demo=Object.keys(skiResorts).find(k=>skiResorts[k].slug===code);if(demo)sampleRoom(demo)}
   acceptInvite(location.hash||location.search);if(native)acceptInvite(await rpc('initialURL'));
   if(session&&native&&track)toast('已恢復本機滑行紀錄。');
