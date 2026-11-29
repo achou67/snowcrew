@@ -166,3 +166,30 @@ body.log-detail-open main { padding-bottom:calc(20px + var(--safe-bottom)); }
 .review-phases div { display:flex; flex-direction:column; gap:4px; background:white; border:1px solid var(--line); padding:9px 7px; border-radius:10px; }
 .review-phases small { font-size:.72rem; }
 .review-phases b { font-size:.88rem; overflow-wrap:anywhere; }
+
+/* Narrow viewport and navigation regression fixes */
+.log-menu-toggle { width:44px; min-width:44px; height:44px; padding:0; font-size:24px; line-height:1; }
+.log-menu-panel { position:absolute; right:0; top:48px; z-index:4; min-width:128px; display:grid; gap:4px; background:white; padding:6px; border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); }
+.log-menu-panel button { width:100%; white-space:nowrap; text-align:left; font-size:.85rem; }
+.log-menu-panel .log-delete { color:#a32929; }
+.log-time { white-space:nowrap; }
+#map .attrib { max-width:calc(100% - 16px); text-wrap:balance; font-size:9px; }
+#mapScreen { padding-bottom:8px; }
+@media(max-width:360px){
+  main:has(#group:not([hidden])) { padding-bottom:calc(100px + var(--safe-bottom)); }
+  #map { height:clamp(290px,105vw,375px); }
+  #map .controls { bottom:48px; gap:3px; }
+  #map .controls button { min-height:44px; }
+  .map-dock { flex-wrap:wrap; padding-top:4px; gap:6px; }
+  .map-dock > div { flex:1 1 100%; }
+  .map-dock #record { width:100%; }
+  .crew-nav { width:calc(100% - 16px); }
+  .log-card { padding:10px; }
+  .log-stats { gap:4px; }
+  .log-stats dd,#logDetail .trail-metrics dd { font-size:.78rem; overflow-wrap:normal; }
+  #logDetail .trail-metrics { gap:4px; }
+  #logDetail .trail-metrics div { padding:6px 4px; }
+  #logDetail .map-credit { text-wrap:balance; font-size:.62rem; }
+  .review-map-tools { gap:2px; right:5px; bottom:5px; }
+  .review-map-tools button { padding-inline:6px; }
+}
