@@ -44,6 +44,32 @@ function drawTrailReview(container,record,raw){
   const w=maxX-minX,h=maxY-minY;
   const factor=Math.min(382/(w||1),182/(h||1));
   const xy=p=>[210+(p.x-minX-w/2)*factor,110+(p.y-minY-h/2)*factor];
+  // Use the same Mercator coordinates and bundled resort layers as the live GPS map.
+  const slug=skiResorts[record.resort]?.slug;
+  const relief=slug?bundledRelief[slug]:null;
+  const ways=slug?(bundledPistes[slug]||resortGeometry.get('pistes-v1-'+slug)?.ways||[]):[];
+  const background=svgNode('g',{'aria-hidden':'true','data-layer':'resort-basemap'},map);
+  if(relief){
+    const unit=256;
+    const [x,y]=xy({x:relief.x0*unit,y:relief.y0*unit});
+    svgNode('image',{href:relief.src,x,y,width:(relief.x1-relief.x0)*unit*factor,height:(relief.y1-relief.y0)*unit*factor,preserveAspectRatio:'none'},background);
+  }
+  const labels=new Set();
+  for(const way of ways){
+    const coords=way.line.map(([lat,lon])=>xy(project({lat,lon},14)));
+    const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]);
+    if(Math.max(...xs)<0||Math.min(...xs)>420||Math.max(...ys)<0||Math.min(...ys)>220)continue;
+    const points=coords.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
+    const color=way.lift?'#67509c':({novice:'#087657',easy:'#087657',intermediate:'#bf5322',advanced:'#26364e',expert:'#26364e'})[way.grade]||'#35778e';
+    svgNode('polyline',{points,fill:'none',stroke:'#fbfffd','stroke-width':4,'stroke-linejoin':'round'},background);
+    svgNode('polyline',{points,fill:'none',stroke:color,'stroke-width':way.lift?1.4:2,'stroke-dasharray':way.lift?'4 4':'none','stroke-linejoin':'round',opacity:.75},background);
+    const [x,y]=coords[Math.floor(coords.length/2)],cell=Math.floor(x/80)+','+Math.floor(y/27);
+    if(way.name&&x>30&&x<390&&y>15&&y<205&&!labels.has(cell)){
+      labels.add(cell);svgNode('text',{x,y,'text-anchor':'middle','font-size':9,fill:'#26364e',stroke:'#fff','stroke-width':2,'paint-order':'stroke'},background,way.name);
+    }
+  }
+  if(relief||ways.length)card.append(node('p',(ways.length?'© OpenStreetMap · OpenSkiMap · ODbL':'')+(relief?(ways.length?' · ':'')+'地形：國土地理院':''),'hint'));
+  else card.append(node('p','此雪場暫無可用雪道底圖，僅顯示 GPS 軌跡。','hint'));
   const lines=a.segments.map(seg=>{
     if(seg.kind==='gap')return null;
     const coords=plotted.slice(seg.first,seg.last+1).map(xy);
