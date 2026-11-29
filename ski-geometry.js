@@ -55,8 +55,8 @@ function drawSkiGeometry(w,h,x0,y0){
     const color=way.lift?'#67509c':({novice:'#087657',easy:'#087657',intermediate:'#bf5322',advanced:'#26364e',expert:'#26364e'})[way.grade]||'#35778e';
     svgNode('path',{d,fill:'none',stroke:'#fbfffd','stroke-width':way.lift?4.6:6.2,'stroke-linecap':'round','stroke-linejoin':'round'},geometryLayer);
     svgNode('path',{d,fill:'none',stroke:color,'stroke-width':way.lift?2.1:3.3,'stroke-dasharray':way.lift?'4 4':'none','stroke-linecap':'round'},geometryLayer);
-    const [x,y]=points[Math.floor(points.length/2)],cell=Math.floor(x/80)+','+Math.floor(y/27);
-    if(zoom>=14&&way.name&&x>25&&x<w-45&&y>20&&y<h-25&&!labels.has(cell)){labels.add(cell);diagramLabel(geometryLayer,x,y,way.name,'routeLabel')}
+    const [x,y]=points[Math.floor(points.length/2)],cell=Math.floor(x/(zoom>=16?100:140))+','+Math.floor(y/(zoom>=16?38:54));
+    if(zoom>=15&&way.name&&x>25&&x<w-45&&y>20&&y<h-25&&!labels.has(cell)){labels.add(cell);diagramLabel(geometryLayer,x,y,way.name,'routeLabel')}
   }
   return local?.length?'雪道實圖 · 隊友 GPS 標點':item.status;
 }
