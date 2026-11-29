@@ -193,3 +193,39 @@ body.log-detail-open main { padding-bottom:calc(20px + var(--safe-bottom)); }
   .review-map-tools { gap:2px; right:5px; bottom:5px; }
   .review-map-tools button { padding-inline:6px; }
 }
+
+/* iOS Safari / WKWebView: intrinsic date/time controls must not widen the form grid. */
+.lobby-form,.lobby-form form,.lobby-form .grid,.lobby-form .grid > * {
+  min-width:0;
+  max-width:100%;
+}
+.lobby-form .grid > label { display:block; }
+.lobby-form input,.lobby-form select,.lobby-form #chooseResort {
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+}
+#endTime,#meetTime {
+  -webkit-appearance:none;
+  appearance:none;
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  padding-inline:11px;
+  text-align:left;
+}
+#endTime::-webkit-date-and-time-value,#meetTime::-webkit-date-and-time-value {
+  min-width:0;
+  margin:0;
+  text-align:left;
+}
+@media(max-width:560px){
+  .lobby-form .grid { grid-template-columns:minmax(0,1fr); }
+  main { padding-top:calc(8px + env(safe-area-inset-top,0px)); }
+}
+@media (display-mode:standalone) and (max-width:560px){
+  main { padding-top:max(54px,calc(8px + env(safe-area-inset-top,0px))); }
+}
