@@ -71,7 +71,7 @@
 <header class="app-masthead"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#164e4c"/><path d="m5 27 11-18 7 12 4-7 8 13H5Z" fill="#d6eedf"/><path d="m12 16 4-7 4 7-4-2Z" fill="#f9c676"/></svg>雪伴 <small>SNOWCREW</small></div><span id="mode" class="tag">滑雪同行</span></header>
 <section id="lobby" aria-labelledby="lobbyTitle">
 <div class="lobby-intro"><p class="eyebrow">SNOWCREW</p><h1 id="lobbyTitle">一起上山。</h1><p>揪團、看雪道、記下每一趟。</p></div>
-<article class="lobby-form">
+<div class="row lobby-links"><button id="demo" class="soft">體驗野澤示範團</button><button id="localLogs" class="soft">我的滑行日誌</button></div><article class="lobby-form">
 <nav class="formtabs" aria-label="雪團操作"><button id="createTab" class="on" type="button" aria-pressed="true">建立雪團</button><button id="joinTab" type="button" aria-pressed="false">加入雪團</button></nav>
 <form id="roomForm">
 <label for="nick">你的暱稱</label><input id="nick" maxlength="24" required placeholder="隊友會看到的名字">
@@ -80,7 +80,7 @@
 <label id="joinFields" hidden>邀請碼或連結<input id="invite" autocomplete="off" placeholder="貼上朋友的邀請"></label>
 <div id="joinOptions" hidden><p class="hint">加入後啟用 · 可先取消勾選</p><label class="check-option"><input id="joinShare" type="checkbox" checked>分享位置給同團隊友</label><label class="check-option"><input id="joinRecord" type="checkbox" checked>開始記錄滑行，軌跡儲存在此裝置</label></div>
 <button id="submitRoom" class="wide">建立雪團</button></form><p class="hint" id="lobbyHint"></p></article>
-<div class="row lobby-links"><button id="demo" class="soft">體驗野澤示範團</button><button id="localLogs" class="soft">我的滑行日誌</button></div></section>
+</section>
 <section id="group" hidden><div class="crew-top"><svg class="crew-mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#164e4c"/><path d="m5 27 11-18 7 12 4-7 8 13H5Z" fill="#d6eedf"/><path d="m12 16 4-7 4 7-4-2Z" fill="#f9c676"/></svg><div class="crew-name"><small id="resortLabel"></small><h1 id="teamLabel"></h1></div><button id="crewSettings" class="soft icon-action" aria-label="個人與定位設定" title="個人與定位設定" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></button></div>
 <nav class="crew-nav" aria-label="雪團頁面"><button id="mapTab" class="on" type="button" aria-pressed="true">地圖</button><button id="crewTab" type="button" aria-haspopup="dialog">隊伍</button><button id="logTab" type="button" aria-pressed="false">日誌</button></nav>
 <section id="mapScreen"><div id="network" class="banner" hidden></div><div id="skiToolbar" role="group" aria-label="雪場地圖模式" hidden><button id="gpsTab" aria-pressed="true">雪道＋隊友 GPS</button><button id="overviewTab" aria-pressed="false">雪場導覽</button></div><section id="skiGuide" aria-labelledby="skiTitle" hidden><header><div><small id="skiEnglish"></small><h2 id="skiTitle"></h2></div></header><div class="guide-tabs" role="group" aria-label="導覽圖類型"><button id="guideDiagramTab" aria-pressed="true" aria-controls="skiDiagram">互動示意圖</button><button id="officialTab" aria-pressed="false" aria-controls="officialPanel">官方全圖</button></div>
@@ -90,7 +90,7 @@
   <div><button class="text-action" id="crewDock" type="button" aria-haspopup="dialog">同行隊伍</button><p id="dockStatus" class="hint"></p></div>
   <button id="record" type="button"></button>
 </div></section></section>
-<section id="logs" class="logs" hidden><div class="spread"><h2>我的滑行日誌</h2><button id="back" class="soft">返回</button></div><div id="entries"></div></section>
+<section id="logs" class="logs" hidden><div id="logList"><div class="spread log-page-heading"><h2>我的滑行日誌</h2><button id="back" class="soft">返回</button></div><div id="entries"></div></div><section id="logDetail" hidden aria-labelledby="logDetailTitle"><header class="log-detail-heading"><button id="closeLogDetail" class="soft" type="button">‹ 日誌</button><div><h2 id="logDetailTitle"></h2><p id="logDetailDate" class="hint"></p></div></header><div id="logDetailContent"></div></section></section>
 <dialog id="crewDialog" class="sheet" aria-labelledby="crewTitle"><div class="sheet-heading"><h2 id="crewTitle">同行隊友</h2><button class="soft" id="closeCrew" type="button">關閉</button></div><div id="people"></div><button id="shareInvite" class="soft wide">邀請朋友</button></dialog>
 <dialog id="meetingList" class="sheet" aria-labelledby="meetingListTitle"><div class="sheet-heading"><h2 id="meetingListTitle">集合點與回覆</h2><button class="soft" id="closeMeetingList" type="button">關閉</button></div><div id="meeting"></div><button id="pick" class="wide">選擇位置</button></dialog>
 <dialog id="settingsDialog" class="sheet" aria-labelledby="settingsTitle"><div class="sheet-heading"><h2 id="settingsTitle">個人設定</h2><button class="soft" id="closeSettings" type="button">關閉</button></div><div class="setting-line"><h3>位置分享</h3><p id="shareDesc" class="hint"></p><button id="toggleShare"></button></div><div class="setting-line"><h3>滑行紀錄</h3><p id="recDesc" class="hint"></p><button id="showRecording" class="soft" type="button">查看記錄狀態</button></div><div class="setting-line"><h3>背景定位與連線</h3><p id="status" class="hint"></p></div><button class="soft wide" id="finish">結束今天</button></dialog>
