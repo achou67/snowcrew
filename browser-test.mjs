@@ -105,7 +105,7 @@ try{
   assert.ok(Math.abs(next.land-first.land-21)<.1 && Math.abs(next.pin-first.pin-21)<.1,'landmark and teammate move together');
   await a.ev("$('pick').click()");await a.wait("picking && !busy");
   await a.ev("let before=JSON.stringify(center);map.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));if(before===JSON.stringify(center))throw Error('Keyboard pan failed');map.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));$('meetName').value='山麓站';$('meetForm').requestSubmit()");
-  await a.wait("state.meet?.name==='山麓站'");await a.ev("$('record').click()");await a.wait("!!track && $('recordDialog').open");await a.click('saveRecord');await a.click('confirmSave');await a.wait("!track");await a.ev("$('logTab').click()");await a.wait("!!document.querySelector('.log-open')");await a.ev("document.querySelector('.log-open').click()");await a.wait("!!document.querySelector('.trace')");
+  await a.wait("state.meet?.name==='山麓站'");await a.ev("$('record').click()");await a.wait("!!track && $('recordDialog').open");await a.wait("$('recordStats').textContent.includes('最高速度') && !$('recordStats').textContent.includes('目前速度')");await a.click('pauseRecord');await a.wait("!!track.pausedAt && $('recordStats').textContent.includes('最高速度')");await a.click('pauseRecord');await a.wait("!track.pausedAt");await a.click('saveRecord');await a.click('confirmSave');await a.wait("!track");await a.ev("$('logTab').click()");await a.wait("!!document.querySelector('.log-open')");await a.ev("document.querySelector('.log-open').click()");await a.wait("!!document.querySelector('.trace')");
   assert.ok(await a.ev("document.querySelector('.review-extra').textContent.includes('下滑趟數3')"));
   await a.ev("document.querySelector('[data-metric=alt]').click()");
   assert.equal(await a.ev("document.querySelector('.trail-chart').getAttribute('aria-label')"),'海拔曲線');
@@ -120,7 +120,9 @@ try{
   await a.click('closeInvite');
   await b.navigate(invite); // A hash-only navigation when the recipient already has the lobby open.
   await b.wait("!$('joinFields').hidden && $('invite').value==="+JSON.stringify(code));
+  assert.ok(await b.ev("$('joinShare').checked && $('joinRecord').checked"),'new join defaults to sharing and recording');
   await b.ev("$('nick').value='B';$('joinShare').checked=false;$('joinRecord').checked=false;$('roomForm').requestSubmit()");await b.wait("state?.members.length===2");
+  await b.wait("!busy");assert.ok(await b.ev("!sharing && !track"),'opt-out is respected');
   const bId=await b.ev("session.id");
   await b.ev("window.qaOldDocument=true;setTimeout(()=>location.reload(),0)");
   await b.wait("!window.qaOldDocument && typeof state!=='undefined' && state?.members.length===2 && document.readyState==='complete'");
