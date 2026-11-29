@@ -45,7 +45,11 @@ try{
     return {ev,wait,mouse,click,navigate,offline,fix,foreground};
   }
   const a=await tab(),b=await tab();
+  await a.wait("typeof busy!=='undefined' && !busy");
+  assert.ok(await a.ev("document.documentElement.scrollWidth<=innerWidth && $('submitRoom').getBoundingClientRect().bottom<=innerHeight"),'mobile create action visible on first screen');
   await a.ev("$('demo').click()");await a.wait("sample && !$('group').hidden");
+  assert.ok(await a.ev("document.documentElement.scrollWidth<=innerWidth && $('record').getBoundingClientRect().bottom<=document.querySelector('.crew-nav').getBoundingClientRect().top && $('mapMeet').getBoundingClientRect().bottom<=innerHeight"),'map and main actions visible together');
+  assert.ok(await a.ev("document.documentElement.scrollHeight<=innerHeight+4"),'GPS screen should not require page scrolling');
   await a.click('overviewTab');
   await a.ev("const teammate=state.members.find(m=>m.id!==session.id && m.pos);const locate=$('people').querySelector('[data-group-focus='+CSS.escape(teammate.id)+']');locate.scrollIntoView({block:'center'});locate.click()");
   await a.wait("skiView==='gps' && document.activeElement.dataset.mapFocus===teammate.id && document.activeElement.getBoundingClientRect().top>=0 && document.activeElement.getBoundingClientRect().bottom<=innerHeight");
