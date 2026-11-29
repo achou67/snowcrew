@@ -7,8 +7,56 @@ const trailTime=s=>{
 const trailSpeed=v=>v===null?'—':Math.round(v)+' km/h';
 const trailHeight=v=>v===null?'—':Math.round(v)+' m';
 
+function drawReviewMap(container,record,a){
+  const map=svgNode('svg',{viewBox:'0 0 420 220',class:'trace trail-map',role:'img','aria-label':'滑行軌跡'},container);
+  const plotted=a.points.map(p=>project(p,14));
+  const minX=Math.min(...plotted.map(p=>p.x)),maxX=Math.max(...plotted.map(p=>p.x));
+  const minY=Math.min(...plotted.map(p=>p.y)),maxY=Math.max(...plotted.map(p=>p.y));
+  const w=maxX-minX,h=maxY-minY;
+  const factor=Math.min(382/(w||1),182/(h||1));
+  const xy=p=>[210+(p.x-minX-w/2)*factor,110+(p.y-minY-h/2)*factor];
+  // Use the same Mercator coordinates and bundled resort layers as the live GPS map.
+  const slug=skiResorts[record.resort]?.slug;
+  const relief=slug?bundledRelief[slug]:null;
+  const ways=slug?(bundledPistes[slug]?.length?bundledPistes[slug]:resortGeometry.get('pistes-v1-'+slug)?.ways||[]):[];
+  const background=svgNode('g',{'aria-hidden':'true','data-layer':'resort-basemap'},map);
+  if(relief){
+    const unit=256;
+    const [x,y]=xy({x:relief.x0*unit,y:relief.y0*unit});
+    svgNode('image',{href:relief.src,x,y,width:(relief.x1-relief.x0)*unit*factor,height:(relief.y1-relief.y0)*unit*factor,preserveAspectRatio:'none',opacity:.65},background);
+  }
+  const labels=new Set();
+  for(const way of ways){
+    const coords=way.line.map(([lat,lon])=>xy(project({lat,lon},14)));
+    const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]);
+    if(Math.max(...xs)<0||Math.min(...xs)>420||Math.max(...ys)<0||Math.min(...ys)>220)continue;
+    const points=coords.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
+    const color=way.lift?'#67509c':({novice:'#087657',easy:'#087657',intermediate:'#bf5322',advanced:'#26364e',expert:'#26364e'})[way.grade]||'#35778e';
+    svgNode('polyline',{points,fill:'none',stroke:'#fbfffd','stroke-width':4,'stroke-linejoin':'round'},background);
+    svgNode('polyline',{points,fill:'none',stroke:color,'stroke-width':way.lift?1.4:2,'stroke-dasharray':way.lift?'4 4':'none','stroke-linejoin':'round',opacity:.75},background);
+    const [x,y]=coords[Math.floor(coords.length/2)],cell=Math.floor(x/80)+','+Math.floor(y/27);
+    if(way.name&&x>30&&x<390&&y>15&&y<205&&!labels.has(cell)){
+      labels.add(cell);svgNode('text',{x,y,'text-anchor':'middle','font-size':9,fill:'#26364e',stroke:'#fff','stroke-width':2,'paint-order':'stroke'},background,way.name);
+    }
+  }
+  const lines=a.segments.map(seg=>{
+    if(seg.kind==='gap')return null;
+    const coords=plotted.slice(seg.first,seg.last+1).map(xy);
+    return svgNode('polyline',{points:coords.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' '),
+      fill:'none',stroke:trailKinds[seg.kind].color,'stroke-width':3.5,'stroke-linejoin':'round',
+      'stroke-linecap':'round'},map);
+  });
+  return {map,plotted,xy,lines,relief,ways};
+}
+function drawLogThumbnail(container,record,a){
+  const result=drawReviewMap(container,record,a);
+  result.map.setAttribute('aria-label','滑行軌跡縮圖');
+  result.map.setAttribute('class','log-thumbnail');
+  if(result.relief||result.ways.length)container.append(node('small','© OpenStreetMap · OpenSkiMap'+(result.relief?' · 國土地理院':''),'log-map-credit'));
+}
+
 function drawTrailReview(container,record,raw){
-  const a=analyseTrail(raw,record.pauses);
+  const a=analyseTrail(raw,record.pauses||[]);
   if(a.points.length<2){
     container.append(node('p','定位點不足，至少需要兩個有效定位點才能分析。','hint'));return;
   }
@@ -27,62 +75,27 @@ function drawTrailReview(container,record,raw){
     ['下滑時間',a.vertical===null?'—':trailTime(a.segments.filter(s=>s.kind==='down').reduce((total,s)=>total+s.seconds,0))],
     ['最低海拔',trailHeight(a.lowest)]
   ];
+  const primary=new Set(['移動距離','最高速度','記錄時長']);
+  const extra=node('details','','review-extra'),extraMetrics=node('dl','','trail-metrics');extra.append(node('summary','更多滑行數據'),extraMetrics);
   for(const [label,value] of items){
-    const item=node('div','');item.append(node('dt',label),node('dd',value));metrics.append(item);
+    const item=node('div','');item.append(node('dt',label),node('dd',value));(primary.has(label)?metrics:extraMetrics).append(item);
   }
   card.append(metrics);
   const hint=a.vertical===null?'這筆紀錄缺少可用的海拔資料，仍可查看速度、距離和軌跡。':
     '上下滑依海拔和移動趨勢估算。上升段可能是搭乘纜車，判讀仍需實地驗證。';
   card.append(node('p',hint,'hint'));
   if(a.recorded===0){
-    card.append(node('p','定位點之間存在中斷，沒有連續段可供回顧。','hint'));return;
+    card.append(extra,node('p','定位點之間存在中斷，沒有連續段可供回顧。','hint'));return;
   }
-  const map=svgNode('svg',{viewBox:'0 0 420 220',class:'trace trail-map',role:'img','aria-label':'滑行軌跡'},card);
-  const plotted=a.points.map(p=>project(p,14));
-  const minX=Math.min(...plotted.map(p=>p.x)),maxX=Math.max(...plotted.map(p=>p.x));
-  const minY=Math.min(...plotted.map(p=>p.y)),maxY=Math.max(...plotted.map(p=>p.y));
-  const w=maxX-minX,h=maxY-minY;
-  const factor=Math.min(382/(w||1),182/(h||1));
-  const xy=p=>[210+(p.x-minX-w/2)*factor,110+(p.y-minY-h/2)*factor];
-  // Use the same Mercator coordinates and bundled resort layers as the live GPS map.
-  const slug=skiResorts[record.resort]?.slug;
-  const relief=slug?bundledRelief[slug]:null;
-  const ways=slug?(bundledPistes[slug]||resortGeometry.get('pistes-v1-'+slug)?.ways||[]):[];
-  const background=svgNode('g',{'aria-hidden':'true','data-layer':'resort-basemap'},map);
-  if(relief){
-    const unit=256;
-    const [x,y]=xy({x:relief.x0*unit,y:relief.y0*unit});
-    svgNode('image',{href:relief.src,x,y,width:(relief.x1-relief.x0)*unit*factor,height:(relief.y1-relief.y0)*unit*factor,preserveAspectRatio:'none'},background);
-  }
-  const labels=new Set();
-  for(const way of ways){
-    const coords=way.line.map(([lat,lon])=>xy(project({lat,lon},14)));
-    const xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]);
-    if(Math.max(...xs)<0||Math.min(...xs)>420||Math.max(...ys)<0||Math.min(...ys)>220)continue;
-    const points=coords.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');
-    const color=way.lift?'#67509c':({novice:'#087657',easy:'#087657',intermediate:'#bf5322',advanced:'#26364e',expert:'#26364e'})[way.grade]||'#35778e';
-    svgNode('polyline',{points,fill:'none',stroke:'#fbfffd','stroke-width':4,'stroke-linejoin':'round'},background);
-    svgNode('polyline',{points,fill:'none',stroke:color,'stroke-width':way.lift?1.4:2,'stroke-dasharray':way.lift?'4 4':'none','stroke-linejoin':'round',opacity:.75},background);
-    const [x,y]=coords[Math.floor(coords.length/2)],cell=Math.floor(x/80)+','+Math.floor(y/27);
-    if(way.name&&x>30&&x<390&&y>15&&y<205&&!labels.has(cell)){
-      labels.add(cell);svgNode('text',{x,y,'text-anchor':'middle','font-size':9,fill:'#26364e',stroke:'#fff','stroke-width':2,'paint-order':'stroke'},background,way.name);
-    }
-  }
-  if(relief||ways.length)card.append(node('p',(ways.length?'© OpenStreetMap · OpenSkiMap · ODbL':'')+(relief?(ways.length?' · ':'')+'地形：國土地理院':''),'hint'));
+  const {map,plotted,xy,lines,relief,ways}=drawReviewMap(card,record,a);
+  if(relief||ways.length)card.append(node('p',(ways.length?'© OpenStreetMap · OpenSkiMap · ODbL':'')+(relief?(ways.length?' · ':'')+'地形：國土地理院':''),'hint map-credit'));
   else card.append(node('p','此雪場暫無可用雪道底圖，僅顯示 GPS 軌跡。','hint'));
-  const lines=a.segments.map(seg=>{
-    if(seg.kind==='gap')return null;
-    const coords=plotted.slice(seg.first,seg.last+1).map(xy);
-    return svgNode('polyline',{points:coords.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' '),
-      fill:'none',stroke:trailKinds[seg.kind].color,'stroke-width':3.5,'stroke-linejoin':'round',
-      'stroke-linecap':'round'},map);
-  });
   const cursor=svgNode('circle',{r:6,fill:'#162c44',stroke:'#fff','stroke-width':2},map);
   const legend=node('div','','trail-legend');
   for(const kind of new Set(a.segments.map(s=>s.kind))){
     const key=node('span',trailKinds[kind].label);key.style.setProperty('--kind',trailKinds[kind].color);legend.append(key);
   }
-  card.append(legend);
+  card.append(legend,extra);
 
   const controls=node('div','','trail-chart-tabs');
   const chart=svgNode('svg',{viewBox:'0 0 420 133',class:'trail-chart',role:'img','aria-label':'速度曲線'},document.createDocumentFragment());
