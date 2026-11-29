@@ -31,7 +31,7 @@ async function request(op,data={},s=session){
   let r;try{r=await fetch(base+'/api/'+op,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(s?.key||'')},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})}catch{throw Error('暫時連不上雪團服務。')}
   const j=await r.json();if(!r.ok)throw Error(j.error);return j;
 }
-function selectForm(join){joining=join;show('createFields',!join);show('joinFields',join);show('joinOptions',join);$('joinTab').setAttribute('aria-pressed',join);$('createTab').setAttribute('aria-pressed',!join);$('joinTab').className=join?'on':'';$('createTab').className=join?'':'on';$('submitRoom').textContent=join?'加入雪團':'建立雪團';show('openApp',join&&!native&&!!base)}
+function selectForm(join){if(join&&!joining){$('joinShare').checked=true;$('joinRecord').checked=true}joining=join;show('createFields',!join);show('joinFields',join);show('joinOptions',join);$('joinTab').setAttribute('aria-pressed',join);$('createTab').setAttribute('aria-pressed',!join);$('joinTab').className=join?'on':'';$('createTab').className=join?'':'on';$('submitRoom').textContent=join?'加入雪團':'建立雪團';show('openApp',join&&!native&&!!base)}
 function codeFrom(v){const m=v.trim().match(/(?:[#?]join=|snowcrew:\/\/join\/|^)([a-f0-9]{16})(?:$|[&#])/i);if(!m)throw Error('請確認邀請連結或 16 碼邀請碼。');return m[1].toLowerCase()}
 function acceptInvite(v){if(!v)return;try{const code=codeFrom(v);if(session){if(session.code!==code)toast('請先結束目前雪團，再加入新的邀請。');return}selectForm(true);$('invite').value=code}catch{}}
 window.acceptInvite=acceptInvite;
@@ -73,8 +73,8 @@ async function activateJoinPreferences(autoShare,autoRecord){
     try{await enableSharing()}catch(e){errors.push(e.message)}
   }
   if(autoRecord){
-    track=newTrack();
-    await put('track',track);
+    track=newTrack();storageIssue='';lastStoredFix=0;
+    try{await put('track',track)}catch(e){track=null;errors.push('無法開始儲存滑行紀錄：'+e.message)}
   }
   try{await configure()}catch(e){
     if(track){track=null;await put('track',null)}
@@ -599,8 +599,7 @@ async function updateRecording(){
     const analysis=points.length?analyseTrail(points,sample?[]:active.pauses||[]):null,last=points.at(-1);
     if(last&&!sample)lastStoredFix=Math.max(lastStoredFix,last.t);
     $('storageStatus').textContent=sample?'示範數據 · 儲存時產生完整模擬路線':storageIssue||(!active?'尚未開始':lastStoredFix?'最後儲存 '+fmt(lastStoredFix)+' · '+points.length+' 個定位點':'等待第一筆定位點');
-    const currentSpeed=Number.isFinite(last?.speed)?last.speed*3.6:analysis?.speedSamples.at(-1);
-    const fields=[['移動距離',analysis?trailKm(analysis.distance):'—'],['目前速度',active?.pausedAt?'暫停':!sample&&last&&Date.now()-last.t>30000?'—':Number.isFinite(currentSpeed)?currentSpeed.toFixed(1)+' km/h':'—'],['累計下降',analysis?trailHeight(analysis.vertical):'—'],['下滑趟數',analysis&&analysis.vertical!==null?String(analysis.runs.length):'—']];
+    const fields=[['移動距離',analysis?trailKm(analysis.distance):'—'],['最高速度',analysis?trailSpeed(analysis.peak):'—'],['累計下降',analysis?trailHeight(analysis.vertical):'—'],['下滑趟數',analysis&&analysis.vertical!==null?String(analysis.runs.length):'—']];
     $('recordStats').replaceChildren(...fields.map(([label,value])=>{
       const field=node('div','');field.append(node('dt',label),node('dd',value));return field;
     }));
