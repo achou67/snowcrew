@@ -37,6 +37,7 @@ function acceptInvite(v){if(!v)return;try{const code=codeFrom(v);if(session){if(
 window.acceptInvite=acceptInvite;
 window.addEventListener('hashchange',()=>acceptInvite(location.hash));
 function displayGroup(){
+  closeLogDetail();
   show('lobby',false);show('group',true);show('mapScreen',true);show('logs',false);
   tab='map';$('mapTab').className='on';$('logTab').className='';$('mapTab').setAttribute('aria-pressed','true');$('logTab').setAttribute('aria-pressed','false');$('teamLabel').textContent=state.title;$('resortLabel').textContent=state.resort+'  ·  '+fmt(state.expires)+' 結束';
   $('mode').textContent=sample?'示範模式':native?'手機 App':'網頁前景模式';show('shareInvite',!sample);
@@ -431,7 +432,14 @@ map.addEventListener('wheel',e=>{if(!e.deltaY)return;e.preventDefault();const p=
 $('meetForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{const body={...chosen,name:$('meetName').value.trim(),time:parseTime($('meetTime').value)};
   if(!body.name||body.time<Date.now()-60000||body.time>state.expires)throw Error('請選擇雪團結束前的集合時間。');
   if(sample)state.meet={...body,id:'m',createdBy:session.id,replies:{}};else state=publicView(await request('meet',body));$('meetDialog').close();draw()}catch(e){toast(e.message)}finally{busy=false}};
+let logViewGeneration=0;
+function closeLogDetail(){
+  document.body.classList.remove('log-detail-open');
+  show('logDetail',false);show('logList',true);
+}
 async function showLogs(){
+  const generation=++logViewGeneration;
+  closeLogDetail();
   tab='logs';show('lobby',false);show('mapScreen',false);show('logs',true);$('mapTab').className='';$('logTab').className='on';$('mapTab').setAttribute('aria-pressed','false');$('logTab').setAttribute('aria-pressed','true');
   for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
   logs=sample?demoLogs.filter(l=>l.resort===state.resort):(await get('logs'))||[];
@@ -440,17 +448,54 @@ async function showLogs(){
     logs=[{id:'sample',title:'示範滑行',resort:state.resort,start,end:points.at(-1).t,points}];
   }
   const el=$('entries');el.replaceChildren();
-  if(track){const live=node('button','查看進行中的滑行','soft');live.onclick=()=>openRecording();el.append(live)}
-  if(!logs.length)el.append(node('p','還沒有已儲存的滑行紀錄。開始記錄後，在收工時儲存就會出現在這裡。','hint'));
-  for(const l of logs){const row=node('div','','entry');row.append(node('b',l.resort+' · '+l.title),node('p',new Date(l.start).toLocaleDateString()+' · '+fmt(l.start)+'–'+fmt(l.end)+' · '+Math.max(0,Math.round((l.activeSeconds??(l.end-l.start)/1000)/60))+' 分鐘','hint'));
-    const b=node('button','分析回顧','alt');
-    b.onclick=async()=>{
-      b.disabled=true;
-      try{const pts=l.points||await getTrackPoints(l.id);drawTrailReview(row,l,pts);b.remove()}
-      catch(e){toast(e.message);b.disabled=false}
+  if(track){const live=node('button','查看進行中的滑行','soft wide');live.onclick=()=>openRecording();el.append(live)}
+  if(!logs.length)el.append(node('p','還沒有已儲存的滑行紀錄。開始記錄後，結束並儲存即可在這裡查看。','hint log-empty'));
+  let previousMonth='';
+  for(const l of [...logs].sort((a,b)=>b.start-a.start)){
+    const date=new Date(l.start),month=date.getFullYear()+' 年 '+(date.getMonth()+1)+' 月';
+    if(month!==previousMonth){el.append(node('h3',month,'log-month'));previousMonth=month}
+    const row=node('article','','log-card');
+    const head=node('div','','log-card-head'),heading=node('div','','log-heading');
+    heading.append(node('h3',l.resort||'滑行紀錄'),node('p',date.toLocaleDateString('zh-TW')+' · '+(l.title||'滑行')+' · '+fmt(l.start)+'–'+fmt(l.end),'hint'));
+    const menu=node('details','','log-menu'),toggle=node('summary','⋯');
+    toggle.setAttribute('aria-label','更多操作');
+    const del=node('button','刪除日誌','soft log-delete');del.type='button';
+    menu.append(toggle,del);head.append(heading,menu);row.append(head);
+    const open=node('button','','log-open');open.type='button';open.setAttribute('aria-label','分析回顧：'+(l.resort||'')+' '+date.toLocaleDateString('zh-TW'));
+    const preview=node('div','','log-preview'),stats=node('dl','','log-stats');
+    const values=[];
+    for(const label of ['移動距離','記錄時間','最高速度']){
+      const cell=node('div',''),value=node('dd','—');
+      cell.append(node('dt',label),value);stats.append(cell);values.push(value);
+    }
+    values[1].textContent=trailTime(l.activeSeconds??Math.max(0,(l.end-l.start)/1000));
+    preview.append(node('span','載入軌跡…','hint'));
+    const link=node('span','分析回顧  ›','log-link');
+    open.append(preview,stats,link);row.append(open);el.append(row);
+    const pointsPromise=Promise.resolve().then(()=>l.points||getTrackPoints(l.id));
+    pointsPromise.then(pts=>{
+      if(!row.isConnected||generation!==logViewGeneration)return;
+      const a=analyseTrail(pts,l.pauses||[]);
+      values[0].textContent=trailKm(a.distance);values[2].textContent=trailSpeed(a.peak);
+      preview.replaceChildren();
+      if(a.points.length<2||!a.recorded){preview.append(node('span','沒有足夠定位點','hint'));return}
+      drawLogThumbnail(preview,l,a);
+    }).catch(()=>{if(row.isConnected){preview.replaceChildren(node('span','暫時無法載入軌跡','hint'))}});
+    open.onclick=async()=>{
+      open.disabled=true;
+      try{
+        const pts=await pointsPromise;
+        if(generation!==logViewGeneration||tab!=='logs')return;
+        const detail=$('logDetailContent');detail.replaceChildren();
+        drawTrailReview(detail,l,pts);
+        $('logDetailTitle').textContent=l.resort||'滑行分析';
+        $('logDetailDate').textContent=date.toLocaleDateString('zh-TW')+' · '+(l.title||'滑行');
+        show('logList',false);show('logDetail',true);document.body.classList.add('log-detail-open');
+        window.scrollTo(0,0);$('closeLogDetail').focus({preventScroll:true});
+      }catch(e){toast(e.message)}finally{open.disabled=false}
     };
-    const del=node('button','刪除日誌','soft');
     del.onclick=async()=>{
+      menu.open=false;
       if(busy||!confirm('刪除這筆滑行日誌與軌跡？'))return;
       busy=true;
       try{
@@ -460,10 +505,10 @@ async function showLogs(){
         await showLogs();
       }catch(e){toast(e.message)}finally{busy=false}
     };
-    const actions=node('div','','row');actions.append(b,del);row.append(actions);el.append(row);
   }
 }
-action('back',()=>{if(session)displayGroup();else{tab='lobby';show('logs',false);show('lobby',true)}});action('demo',()=>sampleRoom());
+action('closeLogDetail',()=>{closeLogDetail();window.scrollTo(0,0)});
+action('back',()=>{closeLogDetail();if(session)displayGroup();else{tab='lobby';show('logs',false);show('lobby',true)}});action('demo',()=>sampleRoom());
 action('record',async()=>{if(!track)await toggleTrack();openRecording()});action('toggleShare',toggleSharing);action('finish',()=>finish());action('localLogs',showLogs);
 action('mapTab',displayGroup);action('logTab',showLogs);action('createTab',()=>selectForm(false));action('joinTab',()=>selectForm(true));
 action('fit',()=>{mapMoved=true;fit()});for(const [id,step] of [['plus',1],['minus',-1]])action(id,()=>{zoom=Math.max(skiResorts[state.resort]?12:2,Math.min(19,zoom+step));mapMoved=true;renderMap()});
