@@ -145,9 +145,12 @@ try{
   console.log('Both clients share station coordinates, meeting identity and RSVP.');
   assert.equal(await b.ev("$('meeting').textContent.includes('撤銷集合點')"),false);
   await a.click('gpsTab');
-  await a.ev("window.confirm=()=>false;[...$('meeting').querySelectorAll('button')].find(b=>b.textContent==='撤銷集合點').click()");
+  await a.ev("[...$('meeting').querySelectorAll('button')].find(b=>b.textContent==='撤銷集合點').click()");
+  await a.wait("$('cancelMeetingDialog').open");
+  await a.click('keepMeeting');
   assert.ok(await a.ev("!!state.meet && !!document.querySelector('.pin.meet')"));
-  await a.ev("window.confirm=()=>true;[...$('meeting').querySelectorAll('button')].find(b=>b.textContent==='撤銷集合點').click()");
+  await a.ev("[...$('meeting').querySelectorAll('button')].find(b=>b.textContent==='撤銷集合點').click()");
+  await a.click('confirmCancelMeeting');
   await a.wait("!busy && state.meet===null && !document.querySelector('.pin.meet')");
   await b.ev("refresh()");
   await b.wait("state.meet===null && !$('meeting').textContent.includes('B會到') && !document.querySelector('.pin.meet')");
