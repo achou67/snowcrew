@@ -141,3 +141,28 @@ body.log-detail-open main { padding-bottom:calc(20px + var(--safe-bottom)); }
 .review-extra summary { padding:12px 0; cursor:pointer; font-size:.86rem; font-weight:700; }
 .review-extra .trail-metrics { margin:0 0 10px; }
 @media(max-width:560px){ .logs{margin-inline:7px;} .lobby-links{margin-inline:7px;} }
+
+/* Web field-use refinements */
+#map .controls { gap:4px; }
+#map .controls button { min-height:44px; min-width:44px; width:44px; border-radius:12px; padding-inline:4px; }
+#map .controls #fit { font-size:.75rem; }
+.peer-map-action { min-width:54px; font-size:.83rem; padding-inline:10px; }
+.meet-summary { padding:12px 14px; background:var(--snow-page); border:1px solid var(--line); border-radius:16px; margin-bottom:10px; }
+.meet-summary h3 { margin:0 0 5px; }
+.meet-summary p { margin:3px 0; }
+.meet-countdown { font-weight:750; font-size:1rem; color:var(--accent); }
+.meet-roster { margin:10px 0; }
+.meet-reply { display:flex; justify-content:space-between; gap:8px; border-bottom:1px solid var(--line); padding:9px 3px; font-size:.88rem; }
+.reply-yes { color:#086346; font-weight:700; }
+#meeting .row { margin-top:12px; flex-wrap:wrap; }
+#recordClock { font-size:clamp(38px,11vw,62px); }
+#recordStats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#recordStats dd { font-size:clamp(1.1rem,5vw,1.55rem); }
+.storage-status { font-size:.8rem; color:var(--muted); padding:8px 10px; border-radius:10px; background:var(--snow-page); overflow-wrap:anywhere; }
+.review-map-box { position:relative; }
+.review-map-tools { display:flex; gap:4px; position:absolute; right:7px; bottom:7px; }
+.review-map-tools button { min-height:44px; min-width:44px; padding:4px 10px; border-radius:10px; box-shadow:0 2px 7px #102c451c; }
+.review-phases { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:8px 0; }
+.review-phases div { display:flex; flex-direction:column; gap:4px; background:white; border:1px solid var(--line); padding:9px 7px; border-radius:10px; }
+.review-phases small { font-size:.72rem; }
+.review-phases b { font-size:.88rem; overflow-wrap:anywhere; }
