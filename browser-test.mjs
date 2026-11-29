@@ -112,7 +112,9 @@ try{
   await a.ev("const run=[...document.querySelectorAll('.trail-segment')].find(b=>b.textContent.includes('第 2 趟'));run.click()");
   assert.ok(await a.ev("Number(document.querySelector('.trail-review input[type=range]').min)>0 && !!document.querySelector('.trace [opacity=\".2\"], .trace [opacity=\"0.2\"]')"));
   await a.ev("window.confirm=()=>true;finish()");await a.wait("!session");
-  await a.ev("$('nick').value='A';$('roomForm').requestSubmit()");await a.wait("session?.key && !!state");
+  assert.ok(await a.ev("$('joinShare').checked && $('joinRecord').checked && !$('joinOptions').hidden"),'host defaults to sharing and recording');
+  await a.ev("$('nick').value='A';$('joinShare').checked=false;$('joinRecord').checked=false;$('roomForm').requestSubmit()");await a.wait("session?.key && !!state && !busy");
+  assert.ok(await a.ev("!sharing && !track"),'host opt-out is respected');
   assert.ok(await a.ev("!$('map').hidden && $('skiDiagram').hidden && skiView==='gps'"));
   await a.click('shareInvite');
   const invite=await a.ev("$('inviteText').value"),code=await a.ev("session.code");
