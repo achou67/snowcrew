@@ -229,3 +229,89 @@ body.log-detail-open main { padding-bottom:calc(20px + var(--safe-bottom)); }
 @media (display-mode:standalone) and (max-width:560px){
   main { padding-top:max(54px,calc(8px + env(safe-area-inset-top,0px))); }
 }
+
+/* Mobile field-use: keep the map and main actions in one viewport. */
+@media(max-width:560px) {
+  main { --mobile-top:calc(8px + env(safe-area-inset-top,0px)); padding-top:var(--mobile-top); }
+  .app-masthead { margin-bottom:4px; min-width:0; gap:6px; }
+  .app-masthead .brand { gap:6px; min-width:0; }
+  .app-masthead .brand svg { width:32px; height:32px; flex-shrink:0; }
+  .app-masthead .tag { flex-shrink:0; }
+  .lobby-intro { padding:5px 0 8px; }
+  .lobby-intro .eyebrow { display:none; }
+  .lobby-intro h1 { font-size:clamp(30px,8vw,38px); margin:0 0 3px; }
+  .lobby-intro p:last-child { margin:0; font-size:.82rem; }
+  .lobby-links { margin-bottom:6px; gap:6px; }
+  .lobby-links button { min-height:44px; padding-inline:6px; }
+  .lobby-form { padding:12px; margin-block:6px; }
+  .formtabs { margin:0 0 8px; }
+  .formtabs button { min-height:44px; padding:4px 8px; }
+  #roomForm label { font-size:.84rem; }
+  #roomForm input:not([type=checkbox]), #roomForm #chooseResort {
+    min-height:44px; margin:3px 0 8px; padding-block:7px; font-size:16px;
+  }
+  #joinOptions { margin:4px 0 8px; }
+  #joinOptions p { margin:0 0 1px; font-size:.73rem; }
+  #joinOptions .check-option { min-height:44px; line-height:1.35; }
+  #joinOptions .check-option input { width:22px; min-width:22px; max-width:22px; min-height:22px; height:22px; margin:0; flex:0 0 22px; }
+  #submitRoom { min-height:48px; }
+  #lobbyHint { margin:5px 0 0; font-size:.72rem; }
+  main:has(#group:not([hidden]) #mapScreen:not([hidden])) { padding-bottom:calc(70px + var(--safe-bottom)); }
+  #group:has(#mapScreen:not([hidden])) {
+    display:flex; flex-direction:column;
+    height:calc(100svh - var(--mobile-top) - 70px - var(--safe-bottom));
+    height:calc(100dvh - var(--mobile-top) - 70px - var(--safe-bottom));
+    min-height:365px;
+  }
+  .crew-top { flex:0 0 auto; margin:0 2px 5px; gap:7px; }
+  .crew-top h1 { font-size:clamp(19px,5vw,24px); line-height:1.15; }
+  .crew-mark { width:34px; height:34px; flex-basis:34px; }
+  .crew-top .icon-action { width:44px; min-height:44px; flex:0 0 44px; }
+  #mapScreen:not([hidden]) { display:flex; flex-direction:column; flex:1; min-height:0; padding-bottom:0; }
+  #skiToolbar { flex:0 0 auto; margin:0 0 4px; }
+  #skiToolbar button { min-height:44px; padding:4px 8px; }
+  #mapScreen:has(#map:not([hidden])) .map-stage { display:flex; flex-direction:column; flex:1; min-height:0; }
+  #mapScreen:has(#map:not([hidden])) #map { flex:1; min-height:180px; height:auto; border-radius:20px; }
+  #mapLegend { flex:0 0 auto; min-height:0; padding:3px 0; margin:2px; line-height:1.25; }
+  #skiGuide { flex:1; min-height:0; overflow:auto; margin:0; }
+  .map-dock { flex:0 0 auto; flex-wrap:nowrap; gap:6px; padding:3px 0 0; }
+  .map-dock > div { flex:1; min-width:0; }
+  .map-dock #record { width:auto; flex:0 0 auto; min-height:44px; padding:7px 10px; }
+  #crewDock { min-height:44px; font-size:.84rem; }
+  #dockStatus { font-size:.69rem; line-height:1.2; margin-top:-4px; overflow-wrap:anywhere; }
+  .crew-nav { padding:3px; bottom:calc(5px + var(--safe-bottom)); }
+  .crew-nav button { min-height:44px; }
+  .sheet { padding:10px 14px calc(12px + var(--safe-bottom)); max-height:calc(100dvh - var(--mobile-top) - 8px); }
+  .sheet-heading { margin-bottom:5px; }
+  .sheet-heading button { min-height:44px; }
+  #recordClock { margin:7px 0 5px; font-size:clamp(36px,10vw,50px); }
+  #captureStatus,#storageStatus { margin:4px 0; font-size:.74rem; line-height:1.35; }
+  #recordStats { margin:6px 0 8px; gap:5px; }
+  #recordStats div { padding:6px 8px; }
+  #recordDialog > .row { flex-wrap:nowrap; gap:6px; }
+  #recordDialog > .row button { flex:1; min-width:0; padding-inline:5px; }
+  .log-page-heading { margin:6px 0 10px; }
+  .log-month { margin:12px 0 5px; }
+  .log-card { padding:10px; margin-bottom:8px; }
+  .log-thumbnail { height:110px; }
+  .log-stats { margin:8px 0; }
+  .log-link { padding-top:7px; }
+  .log-detail-heading { position:sticky; top:0; z-index:5; background:var(--snow-page); margin:0; padding:5px 0; }
+  #logDetail .trail-review { margin-top:6px; }
+  #logDetail .trail-metrics { margin:6px 0; gap:5px; }
+  #logDetail .trail-metrics div { padding:6px; }
+  #logDetail .trail-chart-tabs { margin:5px 0; gap:5px; }
+  #logDetail .trail-chart-tabs button { min-height:44px; padding:4px 10px; }
+  #logDetail .trail-legend { margin:4px 0; }
+  #logDetail .trail-readout { margin:3px 0; }
+  #logDetail .trail-review input[type=range] { margin-bottom:6px; }
+}
+@media(max-width:560px) and (min-width:375px) {
+  .lobby-form .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+}
+@media(max-width:560px) and (max-height:690px) {
+  #map .controls { grid-template-columns:repeat(2,44px); bottom:45px; right:7px; gap:3px; }
+}
+@media(display-mode:standalone) and (max-width:560px) {
+  main { --mobile-top:max(54px,calc(8px + env(safe-area-inset-top,0px))); }
+}
