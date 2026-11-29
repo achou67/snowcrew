@@ -80,14 +80,27 @@ function drawTrailReview(container,record,raw){
   for(const [label,value] of items){
     const item=node('div','');item.append(node('dt',label),node('dd',value));(primary.has(label)?metrics:extraMetrics).append(item);
   }
-  card.append(metrics);
   const hint=a.vertical===null?'這筆紀錄缺少可用的海拔資料，仍可查看速度、距離和軌跡。':
     '上下滑依海拔和移動趨勢估算。上升段可能是搭乘纜車，判讀仍需實地驗證。';
-  card.append(node('p',hint,'hint'));
   if(a.recorded===0){
-    card.append(extra,node('p','定位點之間存在中斷，沒有連續段可供回顧。','hint'));return;
+    card.append(metrics,node('p',hint,'hint'),extra,node('p','定位點之間存在中斷，沒有連續段可供回顧。','hint'));return;
   }
-  const {map,plotted,xy,lines,relief,ways}=drawReviewMap(card,record,a);
+  const mapBox=node('div','','review-map-box');card.append(mapBox);
+  const {map,plotted,xy,lines,relief,ways}=drawReviewMap(mapBox,record,a);
+  const mapTools=node('div','','review-map-tools');
+  let mapScale=1,focusPoint=[210,110];
+  function applyMapZoom(){
+    const w=420/mapScale,h=220/mapScale;
+    const x=Math.max(0,Math.min(420-w,focusPoint[0]-w/2)),y=Math.max(0,Math.min(220-h,focusPoint[1]-h/2));
+    map.setAttribute('viewBox',[x,y,w,h].join(' '));
+    zoomIn.disabled=mapScale>=4;zoomOut.disabled=mapScale<=1;
+  }
+  const zoomIn=node('button','＋','soft'),zoomOut=node('button','−','soft'),reset=node('button','全程','soft');
+  zoomIn.setAttribute('aria-label','放大分析地圖');zoomOut.setAttribute('aria-label','縮小分析地圖');reset.setAttribute('aria-label','顯示完整滑行路線');
+  zoomIn.onclick=()=>{mapScale=Math.min(4,mapScale*1.5);applyMapZoom()};
+  zoomOut.onclick=()=>{mapScale=Math.max(1,mapScale/1.5);applyMapZoom()};
+  reset.onclick=()=>{mapScale=1;applyMapZoom()};
+  mapTools.append(zoomIn,zoomOut,reset);mapBox.append(mapTools);applyMapZoom();
   if(relief||ways.length)card.append(node('p',(ways.length?'© OpenStreetMap · OpenSkiMap · ODbL':'')+(relief?(ways.length?' · ':'')+'地形：國土地理院':''),'hint map-credit'));
   else card.append(node('p','此雪場暫無可用雪道底圖，僅顯示 GPS 軌跡。','hint'));
   const cursor=svgNode('circle',{r:6,fill:'#162c44',stroke:'#fff','stroke-width':2},map);
@@ -95,7 +108,7 @@ function drawTrailReview(container,record,raw){
   for(const kind of new Set(a.segments.map(s=>s.kind))){
     const key=node('span',trailKinds[kind].label);key.style.setProperty('--kind',trailKinds[kind].color);legend.append(key);
   }
-  card.append(legend,extra);
+  card.append(legend,metrics);
 
   const controls=node('div','','trail-chart-tabs');
   const chart=svgNode('svg',{viewBox:'0 0 420 133',class:'trail-chart',role:'img','aria-label':'速度曲線'},document.createDocumentFragment());
@@ -114,7 +127,7 @@ function drawTrailReview(container,record,raw){
   let metric='speed',guide=null;
   function updateCursor(){
     const i=Number(slider.value),p=a.points[i],[x,y]=xy(plotted[i]);
-    cursor.setAttribute('cx',x);cursor.setAttribute('cy',y);
+    cursor.setAttribute('cx',x);cursor.setAttribute('cy',y);focusPoint=[x,y];if(mapScale>1)applyMapZoom();
     const vx=chartX(p.t);guide?.setAttribute('x1',vx);guide?.setAttribute('x2',vx);
     readout.textContent=fmt(p.t)+' · '+trailSpeed(a.speedSamples[i])+' · '+trailHeight(p.alt);
   }
@@ -174,6 +187,10 @@ function drawTrailReview(container,record,raw){
     while(l<r){const m=Math.floor((l+r)/2);if(a.points[m].t<t)l=m+1;else r=m}
     slider.value=l;updateCursor();
   };
-  card.append(controls,chart,readout,slider,node('h3','逐段回顧'),selection,list);
+  const phases=node('div','','review-phases');
+  for(const [kind,label] of [['down','下滑'],['up','上升／纜車估算'],['rest','停留']]){
+    const seconds=a.segments.filter(s=>s.kind===kind).reduce((sum,s)=>sum+s.seconds,0),cell=node('div','');cell.append(node('small',label),node('b',a.vertical===null&&kind!=='rest'?'—':trailTime(seconds)));phases.append(cell);
+  }
+  card.append(controls,chart,readout,slider,phases,extra,node('p',hint,'hint'),node('h3','逐段回顧'),selection,list);
   drawReviewChart(metric);
 }
