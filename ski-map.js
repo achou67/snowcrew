@@ -122,15 +122,19 @@ function syncSkiView(){
   if(official&&$('pistePoster').getAttribute('src')!==data.image){$('pistePoster').style.width='100%';loadPoster(data.image)}
   return guide;
 }
+let posterTimeout;
 function loadPoster(url){
+  clearTimeout(posterTimeout);
   show('posterStatus',true);$('posterStatus').textContent='正在載入官方雪道圖…';show('pistePoster',false);
-  $('posterZoom').textContent='載入中';$('posterZoom').disabled=true;$('pistePoster').src=url;
+  $('posterZoom').textContent='重新載入';$('posterZoom').disabled=false;
+  $('pistePoster').removeAttribute('src');$('pistePoster').src=url;
+  posterTimeout=setTimeout(()=>{if($('pistePoster').hidden){$('posterStatus').textContent='官方雪道圖載入較慢，可重新載入或開啟官方圖源。';$('posterZoom').textContent='重新載入'}},8000);
 }
 function initSkiPanel(){
   $('officialTab').onclick=()=>setSkiView('official');
-  $('pistePoster').onload=()=>{show('posterStatus',false);show('pistePoster',true);$('posterZoom').disabled=false;$('posterZoom').textContent=$('pistePoster').style.width==='240%'?'全圖':'放大'};
-  $('pistePoster').onerror=()=>{show('pistePoster',false);$('posterStatus').textContent='官方全圖載入失敗，可切到「互動示意圖」查看路線。';show('posterStatus',true);$('posterZoom').disabled=false;$('posterZoom').textContent='重新載入'};
-  $('posterZoom').onclick=()=>{const img=$('pistePoster');if(img.hidden){loadPoster(img.src);return}const enlarged=img.style.width==='240%';img.style.width=enlarged?'100%':'240%';$('posterZoom').textContent=enlarged?'放大':'全圖'};
+  $('pistePoster').onload=()=>{clearTimeout(posterTimeout);show('posterStatus',false);show('pistePoster',true);$('posterZoom').disabled=false;$('posterZoom').textContent=$('pistePoster').style.width==='240%'?'全圖':'放大'};
+  $('pistePoster').onerror=()=>{clearTimeout(posterTimeout);show('pistePoster',false);$('posterStatus').textContent='官方全圖載入失敗，可切到「互動示意圖」查看路線。';show('posterStatus',true);$('posterZoom').disabled=false;$('posterZoom').textContent='重新載入'};
+  $('posterZoom').onclick=()=>{const img=$('pistePoster');if(img.hidden){const url=skiResorts[state?.resort]?.image;if(url)loadPoster(url);return}const enlarged=img.style.width==='240%';img.style.width=enlarged?'100%':'240%';$('posterZoom').textContent=enlarged?'放大':'全圖'};
   $('overviewTab').onclick=()=>{if(skiView==='gps')setSkiView('overview')};
   $('guideDiagramTab').onclick=()=>setSkiView('overview');$('gpsTab').onclick=()=>setSkiView('gps');
   $('skiZoom').onclick=()=>{skiScale=skiScale===1?1.7:1;$('resortDrawing').style.width=100*skiScale+'%';$('skiZoom').textContent=skiScale===1?'放大':'全圖'};
